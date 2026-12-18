@@ -94,6 +94,11 @@ public final class ClaimConfig extends GlobalConfiguration {
     private boolean selfClaimOnlyIncludesOwners;
 
     /**
+     * When enabled, claims can only be assigned to users who can read the job.
+     */
+    private boolean assigneesMustReadJob;
+
+    /**
      * Groovy script to be run when a claim is changed.
      */
     @Deprecated
@@ -131,6 +136,7 @@ public final class ClaimConfig extends GlobalConfiguration {
         protectedClaimsReasonEditable = formData.optBoolean("protectedClaimsReasonEditable");
         selfClaimOnly = formData.optBoolean("selfClaimOnly");
         selfClaimOnlyIncludesOwners = formData.optBoolean("selfClaimOnlyIncludesOwners");
+        assigneesMustReadJob = formData.optBoolean("assigneesMustReadJob");
         setGroovyTrigger(req.bindJSON(SecureGroovyScript.class, formData.getJSONObject("groovyTrigger")));
         // Bound explicitly (not only via the @DataBoundSetter): when the last webhook is removed in the UI the
         // "webhooks" key is absent from the submitted JSON, so the setter would not be invoked and the old list kept.
@@ -323,6 +329,23 @@ public final class ClaimConfig extends GlobalConfiguration {
     @DataBoundSetter
     public void setSelfClaimOnlyIncludesOwners(boolean selfClaimOnlyIncludesOwners) {
         this.selfClaimOnlyIncludesOwners = selfClaimOnlyIncludesOwners;
+    }
+
+    /**
+     * Returns true if claims can only be assigned to users who can read the job.
+     * @return true if assignees must be able to read the job
+     */
+    public boolean isAssigneesMustReadJob() {
+        return assigneesMustReadJob;
+    }
+
+    /**
+     * Sets whether claims can only be assigned to users who can read the job.
+     * @param assigneesMustReadJob true to require assignees to be able to read the job
+     */
+    @DataBoundSetter
+    public void setAssigneesMustReadJob(boolean assigneesMustReadJob) {
+        this.assigneesMustReadJob = assigneesMustReadJob;
     }
 
     @NonNull

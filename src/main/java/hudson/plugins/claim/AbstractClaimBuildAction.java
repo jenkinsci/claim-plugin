@@ -452,7 +452,7 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
     private ClaimPolicy.Decision decideForCurrentUser(ClaimPolicy.Action action) {
         User currentUser = getCurrentUser();
         return ClaimPolicy.decide(action, ClaimPolicy.Settings.current(), getClaimState(),
-                currentUser == null ? null : currentUser.getId(), getCurrentAccess());
+                currentUser == null ? null : currentUser.getId(), null, getCurrentAccess());
     }
 
     /**

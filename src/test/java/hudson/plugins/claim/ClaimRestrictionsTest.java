@@ -44,6 +44,7 @@ import java.util.List;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -543,6 +544,29 @@ class ClaimRestrictionsTest {
         assertEquals(READER, testAction().getClaimedBy());
     }
 
+    // ---- assignees must read the job
+
+    @Test
+    void buildClaimAssigneeMustReadTheJob() throws Exception {
+        config().setAssigneesMustReadJob(true);
+        Response refused = post(READER, buildClaimUrl() + "claim", form(OUTSIDER));
+        assertEquals(FORBIDDEN, refused.status());
+        assertThat(refused.content(), containsString("cannot read the job"));
+        assertFalse(buildAction().isClaimed());
+
+        assertEquals(REDIRECT, claimBuild(READER, form(ASSIGNEE)));
+        assertEquals(ASSIGNEE, buildAction().getClaimedBy());
+    }
+
+    @Test
+    void testClaimAssigneeMustReadTheJob() throws Exception {
+        config().setAssigneesMustReadJob(true);
+        assertEquals(FORBIDDEN, claimTest(READER, form(OUTSIDER)));
+        assertFalse(testAction().isClaimed());
+        assertEquals(REDIRECT, claimTest(READER, form(ASSIGNEE)));
+        assertEquals(ASSIGNEE, testAction().getClaimedBy());
+    }
+
     // ---- system changes stay unrestricted
 
     @Test
@@ -550,6 +574,7 @@ class ClaimRestrictionsTest {
         config().setProtectExistingClaims(true);
         config().setSelfClaimOnly(true);
         config().setSelfClaimOnlyIncludesOwners(true);
+        config().setAssigneesMustReadJob(true);
         givenBuildClaimed();
         FreeStyleBuild next = j.buildAndAssertStatus(hudson.model.Result.FAILURE, project);
         ClaimBuildAction nextAction = next.getAction(ClaimBuildAction.class);
@@ -571,6 +596,17 @@ class ClaimRestrictionsTest {
     private void assertJobOwner(String userId, boolean expected) {
         try (ACLContext ignored = ACL.as2(user(userId).impersonate2())) {
             assertEquals(expected, ClaimPolicy.currentAccess(project).isJobOwner(), userId);
+        }
+    }
+
+    @Test
+    void readersAreResolvedFromJobPermissions() {
+        try (ACLContext ignored = ACL.as2(user(READER).impersonate2())) {
+            ClaimPolicy.Access access = ClaimPolicy.currentAccess(project);
+            assertTrue(access.canRead(ASSIGNEE));
+            assertTrue(access.canRead(ADMIN));
+            assertFalse(access.canRead(OUTSIDER));
+            assertFalse(access.canRead("nobody-with-this-id"));
         }
     }
 
@@ -701,6 +737,12 @@ class ClaimRestrictionsTest {
     }
 
     @Test
+    void assigneeListOnlyContainsJobReaders() {
+        config().setAssigneesMustReadJob(true);
+        assertArrayEquals(new String[] {READER, ADMIN, ASSIGNEE, CLAIMER, OWNER}, assignees(READER, project));
+    }
+
+    @Test
     void assigneeListOnlyContainsCurrentUserWithSelfClaimOnly() {
         config().setSelfClaimOnly(true);
         assertArrayEquals(new String[] {READER}, assignees(READER, project));
@@ -725,6 +767,7 @@ class ClaimRestrictionsTest {
      */
     private void assertFillUrlResolvesJob(String pageUrl) throws Exception {
         config().setSelfClaimOnly(true);
+        config().setAssigneesMustReadJob(true);
         try (JenkinsRule.WebClient wc = j.createWebClient()) {
             wc.login(OWNER);
             HtmlPage page = wc.goTo(pageUrl);
@@ -741,6 +784,7 @@ class ClaimRestrictionsTest {
             }
             assertThat(ids, hasItem(ASSIGNEE));
             assertThat(ids, hasItem(READER));
+            assertThat(ids, not(hasItem(OUTSIDER)));
             assertEquals(OWNER, ids.get(0), Arrays.toString(ids.toArray()));
         }
     }

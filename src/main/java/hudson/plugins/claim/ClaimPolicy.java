@@ -12,6 +12,8 @@ import org.kohsuke.accmod.restrictions.NoExternalUse;
 import org.springframework.security.core.Authentication;
 
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Decides who may change a claim, according to the optional restrictions of the global {@link ClaimConfig}.
@@ -26,6 +28,8 @@ import java.util.Objects;
  */
 @Restricted(NoExternalUse.class)
 public final class ClaimPolicy {
+
+    private static final Logger LOGGER = Logger.getLogger(ClaimPolicy.class.getName());
 
     private ClaimPolicy() {
     }
@@ -66,7 +70,9 @@ public final class ClaimPolicy {
         /** The claim is protected and the user is neither involved nor a job owner. */
         REFUSED_PROTECTED,
         /** The user can only claim for themselves. */
-        REFUSED_SELF_CLAIM_ONLY
+        REFUSED_SELF_CLAIM_ONLY,
+        /** The requested assignee cannot read the job. */
+        REFUSED_ASSIGNEE_CANNOT_READ
     }
 
     /**
@@ -76,12 +82,14 @@ public final class ClaimPolicy {
      * @param protectedClaimsReasonEditable anyone can edit the reason of a protected claim
      * @param selfClaimOnly users can only claim for themselves
      * @param selfClaimOnlyIncludesOwners the self claim restriction also applies to job owners
+     * @param assigneesMustReadJob assignees other than the current user must be able to read the job
      */
     public record Settings(boolean protectExistingClaims, boolean protectedClaimsReasonEditable,
-                           boolean selfClaimOnly, boolean selfClaimOnlyIncludesOwners) {
+                           boolean selfClaimOnly, boolean selfClaimOnlyIncludesOwners,
+                           boolean assigneesMustReadJob) {
 
         /** Settings with every restriction disabled. */
-        public static final Settings NONE = new Settings(false, false, false, false);
+        public static final Settings NONE = new Settings(false, false, false, false, false);
 
         /**
          * Reads the settings from the global configuration.
@@ -91,7 +99,8 @@ public final class ClaimPolicy {
         @NonNull
         public static Settings from(@NonNull ClaimConfig config) {
             return new Settings(config.isProtectExistingClaims(), config.isProtectedClaimsReasonEditable(),
-                    config.isSelfClaimOnly(), config.isSelfClaimOnlyIncludesOwners());
+                    config.isSelfClaimOnly(), config.isSelfClaimOnlyIncludesOwners(),
+                    config.isAssigneesMustReadJob());
         }
 
         /**
@@ -139,6 +148,13 @@ public final class ClaimPolicy {
          * @return true for job owners
          */
         boolean isJobOwner();
+
+        /**
+         * Whether the given user can read the job.
+         * @param userId id of the user
+         * @return true if the user can read the job, false if not or if the user cannot be resolved
+         */
+        boolean canRead(@NonNull String userId);
     }
 
     /**
@@ -184,6 +200,8 @@ public final class ClaimPolicy {
                     return Messages.ClaimPolicy_Refused_Protected();
                 case REFUSED_SELF_CLAIM_ONLY:
                     return Messages.ClaimPolicy_Refused_SelfClaimOnly();
+                case REFUSED_ASSIGNEE_CANNOT_READ:
+                    return Messages.ClaimPolicy_Refused_AssigneeCannotRead();
                 default:
                     return null;
             }
@@ -251,7 +269,7 @@ public final class ClaimPolicy {
                                        @NonNull String currentUser, @NonNull ClaimRequest request,
                                        @NonNull Access access) {
         Action action = classify(state, currentUser, request);
-        Decision decision = decide(action, settings, state, currentUser, access);
+        Decision decision = decide(action, settings, state, currentUser, request.assignee(), access);
         if (!decision.isAllowed() && isUnchanged(state, request)) {
             return new Decision(action, Outcome.NO_CHANGE);
         }
@@ -269,7 +287,7 @@ public final class ClaimPolicy {
     @NonNull
     public static Decision decideDrop(@NonNull Settings settings, @NonNull ClaimState state,
                                       @CheckForNull String currentUser, @NonNull Access access) {
-        return decide(Action.DROP, settings, state, currentUser, access);
+        return decide(Action.DROP, settings, state, currentUser, null, access);
     }
 
     /**
@@ -278,12 +296,14 @@ public final class ClaimPolicy {
      * @param settings restriction settings
      * @param state current claim
      * @param currentUser id of the current user, null for anonymous
+     * @param assignee id of the requested assignee, or null if not known yet (UI checks)
      * @param access permissions of the current user on the job
      * @return the decision
      */
     @NonNull
     public static Decision decide(@NonNull Action action, @NonNull Settings settings, @NonNull ClaimState state,
-                                  @CheckForNull String currentUser, @NonNull Access access) {
+                                  @CheckForNull String currentUser, @CheckForNull String assignee,
+                                  @NonNull Access access) {
         Outcome outcome;
         switch (action) {
             case NEW_CLAIM:
@@ -291,7 +311,7 @@ public final class ClaimPolicy {
                 outcome = Outcome.ALLOWED;
                 break;
             case CLAIM_FOR_OTHER:
-                outcome = checkAssignment(settings, access);
+                outcome = checkAssignment(settings, currentUser, assignee, access);
                 break;
             case TAKE_OVER:
                 outcome = checkProtection(settings, state, currentUser, access);
@@ -299,7 +319,7 @@ public final class ClaimPolicy {
             case REASSIGN:
                 outcome = checkProtection(settings, state, currentUser, access);
                 if (outcome == Outcome.ALLOWED) {
-                    outcome = checkAssignment(settings, access);
+                    outcome = checkAssignment(settings, currentUser, assignee, access);
                 }
                 break;
             case REASON_EDIT:
@@ -322,7 +342,7 @@ public final class ClaimPolicy {
             // the assignee is kept, so no new assignment is made in the name of the current user
             return Outcome.REASON_ONLY;
         }
-        return Outcome.ALLOWED;
+        return checkReadable(settings, currentUser, state.claimedBy(), access);
     }
 
     private static Outcome checkProtection(Settings settings, ClaimState state, String currentUser,
@@ -333,9 +353,17 @@ public final class ClaimPolicy {
         return Outcome.REFUSED_PROTECTED;
     }
 
-    private static Outcome checkAssignment(Settings settings, Access access) {
+    private static Outcome checkAssignment(Settings settings, String currentUser, String assignee, Access access) {
         if (isSelfClaimOnlyApplicable(settings, access)) {
             return Outcome.REFUSED_SELF_CLAIM_ONLY;
+        }
+        return checkReadable(settings, currentUser, assignee, access);
+    }
+
+    private static Outcome checkReadable(Settings settings, String currentUser, String assignee, Access access) {
+        if (settings.assigneesMustReadJob() && assignee != null && !sameUser(currentUser, assignee)
+                && !access.canRead(assignee)) {
+            return Outcome.REFUSED_ASSIGNEE_CANNOT_READ;
         }
         return Outcome.ALLOWED;
     }
@@ -402,6 +430,32 @@ public final class ClaimPolicy {
             public boolean isJobOwner() {
                 return target.hasPermission2(auth, Item.CONFIGURE);
             }
+
+            @Override
+            public boolean canRead(@NonNull String userId) {
+                return canUserRead(target, userId);
+            }
         };
+    }
+
+    /**
+     * Whether a user can read the given object. Users who cannot be resolved are considered as not able to read it.
+     * @param target the object
+     * @param userId id of the user
+     * @return true if the user can read the object
+     */
+    static boolean canUserRead(@NonNull AccessControlled target, @NonNull String userId) {
+        User user = User.getById(userId, false);
+        if (user == null) {
+            LOGGER.log(Level.FINE, "Unknown user {0}, considered as not able to read", userId);
+            return false;
+        }
+        try {
+            return target.getACL().hasPermission2(user.impersonate2(), Item.READ);
+        } catch (RuntimeException e) {
+            // typically UsernameNotFoundException when the user can no longer be found in the user directory
+            LOGGER.log(Level.FINE, "Unable to resolve user " + userId + ", considered as not able to read", e);
+            return false;
+        }
     }
 }

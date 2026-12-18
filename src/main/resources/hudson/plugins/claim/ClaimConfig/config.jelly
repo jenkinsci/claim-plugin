@@ -35,4 +35,13 @@
     </f:entry>
     <f:repeatableProperty field="webhooks" add="${%AddWebhook}" header="${%ClaimWebhook}"/>
     <f:property field="groovyTrigger"/>
+    <f:section title="${%Restrictions}">
+        <f:optionalBlock field="protectExistingClaims" title="${%ProtectExistingClaims}" inline="true"
+                         help="/plugin/claim/help-protectExistingClaims.html">
+            <f:entry field="protectedClaimsReasonEditable"
+                     help="/plugin/claim/help-protectedClaimsReasonEditable.html">
+                <f:checkbox title="${%ProtectedClaimsReasonEditable}"/>
+            </f:entry>
+        </f:optionalBlock>
+    </f:section>
 </j:jelly>

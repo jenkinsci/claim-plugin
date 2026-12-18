@@ -141,6 +141,10 @@ public final class CommonMessagesProvider {
         return Messages.Action_Reassign();
     }
 
+    public String getEditReasonActionText() {
+        return Messages.Action_EditReason();
+    }
+
     public String getPropagateToFollowingBuildsText(){
         return Messages.Action_PropagateToFollowingBuilds();
     }

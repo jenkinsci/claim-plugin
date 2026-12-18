@@ -33,22 +33,30 @@ class ClaimPolicyTest {
 
     /** Users who have Item/Configure on the job (administrators imply it). */
     private static final Set<String> JOB_OWNERS = Set.of(OWNER, ADMIN);
+    /** Users who can read the job. */
+    private static final Set<String> READERS = Set.of(ASSIGNEE, CLAIMER, READER, OWNER, ADMIN);
 
     private static final ClaimState UNCLAIMED = new ClaimState(false, null, null, false, "old reason");
     private static final ClaimState CLAIMED = new ClaimState(true, ASSIGNEE, CLAIMER, true, "reason");
 
     private static final Settings OFF = Settings.NONE;
-    private static final Settings PROTECT = new Settings(true, false, false, false);
-    private static final Settings PROTECT_REASON = new Settings(true, true, false, false);
-    private static final Settings SELF_ONLY = new Settings(false, false, true, false);
-    private static final Settings SELF_ONLY_OWNERS = new Settings(false, false, true, true);
-    private static final Settings PROTECT_AND_SELF_ONLY = new Settings(true, false, true, false);
+    private static final Settings PROTECT = new Settings(true, false, false, false, false);
+    private static final Settings PROTECT_REASON = new Settings(true, true, false, false, false);
+    private static final Settings SELF_ONLY = new Settings(false, false, true, false, false);
+    private static final Settings SELF_ONLY_OWNERS = new Settings(false, false, true, true, false);
+    private static final Settings MUST_READ = new Settings(false, false, false, false, true);
+    private static final Settings PROTECT_AND_SELF_ONLY = new Settings(true, false, true, false, false);
 
     private static Access access(String user) {
         return new Access() {
             @Override
             public boolean isJobOwner() {
                 return user != null && JOB_OWNERS.contains(user);
+            }
+
+            @Override
+            public boolean canRead(String userId) {
+                return READERS.contains(userId);
             }
         };
     }
@@ -253,7 +261,7 @@ class ClaimPolicyTest {
 
     @Test
     void unchangedRequestIsNotANoChangeOnUnclaimedItems() {
-        Settings all = new Settings(true, false, true, true);
+        Settings all = new Settings(true, false, true, true, true);
         assertFalse(ClaimPolicy.isUnchanged(UNCLAIMED, new ClaimRequest(READER, "old reason", false, false)));
         assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY, claim(all, UNCLAIMED, READER,
                 new ClaimRequest(ASSIGNEE, "old reason", false, false)).outcome());
@@ -302,7 +310,7 @@ class ClaimPolicyTest {
 
     @Test
     void includingOwnersHasNoEffectWithoutSelfClaimOnly() {
-        Settings ownersOnly = new Settings(false, false, false, true);
+        Settings ownersOnly = new Settings(false, false, false, true, false);
         assertEquals(Outcome.ALLOWED, claim(ownersOnly, UNCLAIMED, READER, request(ASSIGNEE)).outcome());
     }
 
@@ -312,6 +320,45 @@ class ClaimPolicyTest {
                 claim(PROTECT_AND_SELF_ONLY, CLAIMED, READER, request(READER)).outcome());
         assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY,
                 claim(PROTECT_AND_SELF_ONLY, CLAIMED, CLAIMER, request(READER)).outcome());
+    }
+
+    // ---- assignees must read the job
+
+    @Test
+    void assigneeMustReadTheJob() {
+        Decision outsider = claim(MUST_READ, UNCLAIMED, READER, request(OUTSIDER));
+        assertEquals(Outcome.REFUSED_ASSIGNEE_CANNOT_READ, outsider.outcome());
+        assertEquals(Outcome.REFUSED_ASSIGNEE_CANNOT_READ, claim(MUST_READ, CLAIMED, READER,
+                request(OUTSIDER)).outcome());
+        assertEquals(Outcome.REFUSED_ASSIGNEE_CANNOT_READ, claim(MUST_READ, CLAIMED, ASSIGNEE,
+                request(OUTSIDER)).outcome());
+        assertEquals(Outcome.ALLOWED, claim(MUST_READ, UNCLAIMED, READER, request(ASSIGNEE)).outcome());
+        assertEquals(Outcome.ALLOWED, claim(MUST_READ, CLAIMED, READER, request(CLAIMER)).outcome());
+    }
+
+    @Test
+    void claimingForYourselfIsNeverCheckedForReading() {
+        Access nobodyReads = new Access() {
+            @Override
+            public boolean isJobOwner() {
+                return false;
+            }
+
+            @Override
+            public boolean canRead(String userId) {
+                return false;
+            }
+        };
+        assertEquals(Outcome.ALLOWED,
+                ClaimPolicy.decideClaim(MUST_READ, UNCLAIMED, READER, request(READER), nobodyReads).outcome());
+        assertEquals(Outcome.ALLOWED,
+                ClaimPolicy.decideClaim(MUST_READ, CLAIMED, READER, request(READER), nobodyReads).outcome());
+    }
+
+    @Test
+    void uiChecksWithoutAssigneeSkipTheReadCheck() {
+        assertEquals(Outcome.ALLOWED, ClaimPolicy.decide(Action.CLAIM_FOR_OTHER, MUST_READ, UNCLAIMED, READER,
+                null, access(READER)).outcome());
     }
 
     // ---- messages
@@ -324,5 +371,7 @@ class ClaimPolicyTest {
                 new Decision(Action.DROP, Outcome.REFUSED_PROTECTED).getMessage());
         assertEquals("You can only claim for yourself.",
                 new Decision(Action.CLAIM_FOR_OTHER, Outcome.REFUSED_SELF_CLAIM_ONLY).getMessage());
+        assertEquals("This user cannot read the job.",
+                new Decision(Action.CLAIM_FOR_OTHER, Outcome.REFUSED_ASSIGNEE_CANNOT_READ).getMessage());
     }
 }

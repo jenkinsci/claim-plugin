@@ -506,6 +506,23 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
         this.reason = reason;
     }
 
+    /**
+     * One-line plain text telling who claimed this and why, for tooltips and screen readers.
+     * Not HTML: callers escape it as any other attribute value.
+     *
+     * @return for example "Claimed by Alice: flaky on Windows", or "Claimed by you" without a reason
+     */
+    // jelly
+    public final String getBadgeDescription() {
+        String description = unescapeXml(getMessageProvider().getShortClaimDescription());
+        return hasReason() ? Messages.CommonMessages_Badge_WithReason(description, reason) : description;
+    }
+
+    /** Reverses the escaping that {@link CommonMessagesProvider} applies to the user names it inserts. */
+    private static String unescapeXml(String text) {
+        return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+    }
+
     // jelly
     public final boolean hasReason() {
         return !StringUtils.isEmpty(reason);

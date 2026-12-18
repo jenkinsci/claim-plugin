@@ -1,0 +1,27 @@
+/*
+ * Claim badge of a test in the test results tables.
+ *
+ * The junit plugin renders the test name as a full-width row and includes the badge right after it,
+ * which would put the badge on a second line. The cell of a claimed test is therefore the positioning
+ * context of the badge, which is placed at the end of the name row and centred vertically. It takes no
+ * room in the flow, so the height of the row is the same as for an unclaimed test, and the name row
+ * keeps reserving the space of the badge so that a long name never runs under it.
+ * Only cells that contain a claim badge are affected.
+ */
+td:has(> .claim-test-badge) {
+    position: relative;
+}
+
+td:has(> .claim-test-badge) > .jp-table-row {
+    padding-inline-end: 2.5rem;
+}
+
+.claim-test-badge {
+    position: absolute;
+    inset-inline-end: var(--table-padding, 0.75rem);
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-color-secondary);
+}

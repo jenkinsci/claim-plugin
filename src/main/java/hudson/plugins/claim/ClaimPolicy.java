@@ -64,7 +64,9 @@ public final class ClaimPolicy {
          */
         NO_CHANGE,
         /** The claim is protected and the user is neither involved nor a job owner. */
-        REFUSED_PROTECTED
+        REFUSED_PROTECTED,
+        /** The user can only claim for themselves. */
+        REFUSED_SELF_CLAIM_ONLY
     }
 
     /**
@@ -72,11 +74,14 @@ public final class ClaimPolicy {
      *
      * @param protectExistingClaims only involved users and job owners can change an existing claim
      * @param protectedClaimsReasonEditable anyone can edit the reason of a protected claim
+     * @param selfClaimOnly users can only claim for themselves
+     * @param selfClaimOnlyIncludesOwners the self claim restriction also applies to job owners
      */
-    public record Settings(boolean protectExistingClaims, boolean protectedClaimsReasonEditable) {
+    public record Settings(boolean protectExistingClaims, boolean protectedClaimsReasonEditable,
+                           boolean selfClaimOnly, boolean selfClaimOnlyIncludesOwners) {
 
         /** Settings with every restriction disabled. */
-        public static final Settings NONE = new Settings(false, false);
+        public static final Settings NONE = new Settings(false, false, false, false);
 
         /**
          * Reads the settings from the global configuration.
@@ -85,7 +90,8 @@ public final class ClaimPolicy {
          */
         @NonNull
         public static Settings from(@NonNull ClaimConfig config) {
-            return new Settings(config.isProtectExistingClaims(), config.isProtectedClaimsReasonEditable());
+            return new Settings(config.isProtectExistingClaims(), config.isProtectedClaimsReasonEditable(),
+                    config.isSelfClaimOnly(), config.isSelfClaimOnlyIncludesOwners());
         }
 
         /**
@@ -173,7 +179,14 @@ public final class ClaimPolicy {
          */
         @CheckForNull
         public String getMessage() {
-            return outcome == Outcome.REFUSED_PROTECTED ? Messages.ClaimPolicy_Refused_Protected() : null;
+            switch (outcome) {
+                case REFUSED_PROTECTED:
+                    return Messages.ClaimPolicy_Refused_Protected();
+                case REFUSED_SELF_CLAIM_ONLY:
+                    return Messages.ClaimPolicy_Refused_SelfClaimOnly();
+                default:
+                    return null;
+            }
         }
     }
 
@@ -275,12 +288,19 @@ public final class ClaimPolicy {
         switch (action) {
             case NEW_CLAIM:
             case EDIT_OWN:
-            case CLAIM_FOR_OTHER:
                 outcome = Outcome.ALLOWED;
                 break;
+            case CLAIM_FOR_OTHER:
+                outcome = checkAssignment(settings, access);
+                break;
             case TAKE_OVER:
+                outcome = checkProtection(settings, state, currentUser, access);
+                break;
             case REASSIGN:
                 outcome = checkProtection(settings, state, currentUser, access);
+                if (outcome == Outcome.ALLOWED) {
+                    outcome = checkAssignment(settings, access);
+                }
                 break;
             case REASON_EDIT:
                 outcome = decideReasonEdit(settings, state, currentUser, access);
@@ -298,6 +318,10 @@ public final class ClaimPolicy {
         if (checkProtection(settings, state, currentUser, access) != Outcome.ALLOWED) {
             return settings.protectedClaimsReasonEditable() ? Outcome.REASON_ONLY : Outcome.REFUSED_PROTECTED;
         }
+        if (isSelfClaimOnlyApplicable(settings, access)) {
+            // the assignee is kept, so no new assignment is made in the name of the current user
+            return Outcome.REASON_ONLY;
+        }
         return Outcome.ALLOWED;
     }
 
@@ -307,6 +331,23 @@ public final class ClaimPolicy {
             return Outcome.ALLOWED;
         }
         return Outcome.REFUSED_PROTECTED;
+    }
+
+    private static Outcome checkAssignment(Settings settings, Access access) {
+        if (isSelfClaimOnlyApplicable(settings, access)) {
+            return Outcome.REFUSED_SELF_CLAIM_ONLY;
+        }
+        return Outcome.ALLOWED;
+    }
+
+    /**
+     * Whether the current user can only claim for themselves.
+     * @param settings restriction settings
+     * @param access permissions of the current user on the job
+     * @return true if the user can only claim for themselves
+     */
+    public static boolean isSelfClaimOnlyApplicable(@NonNull Settings settings, @NonNull Access access) {
+        return settings.selfClaimOnly() && (settings.selfClaimOnlyIncludesOwners() || !access.isJobOwner());
     }
 
     /**

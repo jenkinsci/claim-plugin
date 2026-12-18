@@ -83,6 +83,17 @@ public final class ClaimConfig extends GlobalConfiguration {
     private boolean protectedClaimsReasonEditable;
 
     /**
+     * When enabled, users can only claim for themselves (job owners excepted, unless
+     * {@link #selfClaimOnlyIncludesOwners} is enabled).
+     */
+    private boolean selfClaimOnly;
+
+    /**
+     * When enabled together with {@link #selfClaimOnly}, job owners can also only claim for themselves.
+     */
+    private boolean selfClaimOnlyIncludesOwners;
+
+    /**
      * Groovy script to be run when a claim is changed.
      */
     @Deprecated
@@ -118,6 +129,8 @@ public final class ClaimConfig extends GlobalConfiguration {
         allowUsersToConfigureEmailPreferences = formData.getBoolean("allowUsersToConfigureEmailPreferences");
         protectExistingClaims = formData.optBoolean("protectExistingClaims");
         protectedClaimsReasonEditable = formData.optBoolean("protectedClaimsReasonEditable");
+        selfClaimOnly = formData.optBoolean("selfClaimOnly");
+        selfClaimOnlyIncludesOwners = formData.optBoolean("selfClaimOnlyIncludesOwners");
         setGroovyTrigger(req.bindJSON(SecureGroovyScript.class, formData.getJSONObject("groovyTrigger")));
         // Bound explicitly (not only via the @DataBoundSetter): when the last webhook is removed in the UI the
         // "webhooks" key is absent from the submitted JSON, so the setter would not be invoked and the old list kept.
@@ -276,6 +289,40 @@ public final class ClaimConfig extends GlobalConfiguration {
     @DataBoundSetter
     public void setProtectedClaimsReasonEditable(boolean protectedClaimsReasonEditable) {
         this.protectedClaimsReasonEditable = protectedClaimsReasonEditable;
+    }
+
+    /**
+     * Returns true if users can only claim for themselves.
+     * @return true if users can only claim for themselves
+     */
+    public boolean isSelfClaimOnly() {
+        return selfClaimOnly;
+    }
+
+    /**
+     * Sets whether users can only claim for themselves.
+     * @param selfClaimOnly true to let users claim only for themselves
+     */
+    @DataBoundSetter
+    public void setSelfClaimOnly(boolean selfClaimOnly) {
+        this.selfClaimOnly = selfClaimOnly;
+    }
+
+    /**
+     * Returns true if job owners can also only claim for themselves.
+     * @return true if the self claim restriction also applies to job owners
+     */
+    public boolean isSelfClaimOnlyIncludesOwners() {
+        return selfClaimOnlyIncludesOwners;
+    }
+
+    /**
+     * Sets whether job owners can also only claim for themselves.
+     * @param selfClaimOnlyIncludesOwners true to apply the self claim restriction to job owners
+     */
+    @DataBoundSetter
+    public void setSelfClaimOnlyIncludesOwners(boolean selfClaimOnlyIncludesOwners) {
+        this.selfClaimOnlyIncludesOwners = selfClaimOnlyIncludesOwners;
     }
 
     @NonNull

@@ -38,8 +38,11 @@ class ClaimPolicyTest {
     private static final ClaimState CLAIMED = new ClaimState(true, ASSIGNEE, CLAIMER, true, "reason");
 
     private static final Settings OFF = Settings.NONE;
-    private static final Settings PROTECT = new Settings(true, false);
-    private static final Settings PROTECT_REASON = new Settings(true, true);
+    private static final Settings PROTECT = new Settings(true, false, false, false);
+    private static final Settings PROTECT_REASON = new Settings(true, true, false, false);
+    private static final Settings SELF_ONLY = new Settings(false, false, true, false);
+    private static final Settings SELF_ONLY_OWNERS = new Settings(false, false, true, true);
+    private static final Settings PROTECT_AND_SELF_ONLY = new Settings(true, false, true, false);
 
     private static Access access(String user) {
         return new Access() {
@@ -109,6 +112,7 @@ class ClaimPolicyTest {
         assertEquals(Outcome.ALLOWED, claim(OFF, CLAIMED, user, request(OUTSIDER)).outcome());
         assertEquals(Outcome.ALLOWED, claim(OFF, CLAIMED, user, request(ASSIGNEE)).outcome());
         assertEquals(Outcome.ALLOWED, drop(OFF, CLAIMED, user).outcome());
+        assertFalse(ClaimPolicy.isSelfClaimOnlyApplicable(OFF, access(user)));
         assertFalse(ClaimPolicy.isProtectedAgainst(OFF, CLAIMED, user, access(user)));
     }
 
@@ -249,7 +253,65 @@ class ClaimPolicyTest {
 
     @Test
     void unchangedRequestIsNotANoChangeOnUnclaimedItems() {
+        Settings all = new Settings(true, false, true, true);
         assertFalse(ClaimPolicy.isUnchanged(UNCLAIMED, new ClaimRequest(READER, "old reason", false, false)));
+        assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY, claim(all, UNCLAIMED, READER,
+                new ClaimRequest(ASSIGNEE, "old reason", false, false)).outcome());
+    }
+
+        // ---- self claim only
+
+    @ParameterizedTest
+    @ValueSource(strings = {ASSIGNEE, CLAIMER, READER})
+    void regularUsersCanOnlyClaimForThemselves(String user) {
+        assertEquals(Outcome.ALLOWED, claim(SELF_ONLY, UNCLAIMED, user, request(user)).outcome());
+        Decision forOther = claim(SELF_ONLY, UNCLAIMED, user, request(OWNER));
+        assertEquals(Action.CLAIM_FOR_OTHER, forOther.action());
+        assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY, forOther.outcome());
+        assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY, claim(SELF_ONLY, CLAIMED, user, request(OWNER)).outcome());
+        assertTrue(ClaimPolicy.isSelfClaimOnlyApplicable(SELF_ONLY, access(user)));
+    }
+
+    @Test
+    void selfClaimOnlyDoesNotAffectOwnClaimsAndTakeOver() {
+        assertEquals(Outcome.ALLOWED, claim(SELF_ONLY, CLAIMED, ASSIGNEE, request(ASSIGNEE)).outcome());
+        assertEquals(Outcome.ALLOWED, claim(SELF_ONLY, CLAIMED, READER, request(READER)).outcome());
+        assertEquals(Outcome.ALLOWED, drop(SELF_ONLY, CLAIMED, READER).outcome());
+    }
+
+    @Test
+    void selfClaimOnlyKeepsTheAssigneeOnReasonEdit() {
+        assertEquals(Outcome.REASON_ONLY, claim(SELF_ONLY, CLAIMED, READER, request(ASSIGNEE)).outcome());
+        assertEquals(Outcome.REASON_ONLY, claim(SELF_ONLY, CLAIMED, CLAIMER, request(ASSIGNEE)).outcome());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {OWNER, ADMIN})
+    void jobOwnersCanClaimForOthersUnlessIncluded(String user) {
+        assertEquals(Outcome.ALLOWED, claim(SELF_ONLY, UNCLAIMED, user, request(READER)).outcome());
+        assertEquals(Outcome.ALLOWED, claim(SELF_ONLY, CLAIMED, user, request(READER)).outcome());
+        assertFalse(ClaimPolicy.isSelfClaimOnlyApplicable(SELF_ONLY, access(user)));
+
+        assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY,
+                claim(SELF_ONLY_OWNERS, UNCLAIMED, user, request(READER)).outcome());
+        assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY,
+                claim(SELF_ONLY_OWNERS, CLAIMED, user, request(READER)).outcome());
+        assertEquals(Outcome.ALLOWED, claim(SELF_ONLY_OWNERS, UNCLAIMED, user, request(user)).outcome());
+        assertTrue(ClaimPolicy.isSelfClaimOnlyApplicable(SELF_ONLY_OWNERS, access(user)));
+    }
+
+    @Test
+    void includingOwnersHasNoEffectWithoutSelfClaimOnly() {
+        Settings ownersOnly = new Settings(false, false, false, true);
+        assertEquals(Outcome.ALLOWED, claim(ownersOnly, UNCLAIMED, READER, request(ASSIGNEE)).outcome());
+    }
+
+    @Test
+    void protectionAppliesBeforeSelfClaimOnly() {
+        assertEquals(Outcome.REFUSED_PROTECTED,
+                claim(PROTECT_AND_SELF_ONLY, CLAIMED, READER, request(READER)).outcome());
+        assertEquals(Outcome.REFUSED_SELF_CLAIM_ONLY,
+                claim(PROTECT_AND_SELF_ONLY, CLAIMED, CLAIMER, request(READER)).outcome());
     }
 
     // ---- messages
@@ -260,5 +322,7 @@ class ClaimPolicyTest {
         assertNull(new Decision(Action.REASON_EDIT, Outcome.REASON_ONLY).getMessage());
         assertEquals("Only the assignee, the user who made the claim or job owners can change this claim.",
                 new Decision(Action.DROP, Outcome.REFUSED_PROTECTED).getMessage());
+        assertEquals("You can only claim for yourself.",
+                new Decision(Action.CLAIM_FOR_OTHER, Outcome.REFUSED_SELF_CLAIM_ONLY).getMessage());
     }
 }

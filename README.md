@@ -154,15 +154,19 @@ following options. They are all **disabled by default**, so upgrading the plugin
   test is not affected. Other users see who can change the claim.
   * **Let anyone edit the reason**: any user can still edit the reason of a protected claim. Only the reason is
     updated; the assignee, the user who made the claim, the claim date and the stickiness are kept.
+* **Users can only claim for themselves**: users cannot assign claims to other users; the assignee choice and the
+  *Reassign* link are hidden. Taking over a claim in one's own name is governed by *Protect existing claims*.
+  * **Also apply to job owners**: job owners can also only claim for themselves.
 
 *Job owners* are the users with the *Job/Configure* permission on the job (administrators included). They can
-change any claim.
+change any claim, and can assign claims to other users unless *Also apply to job owners* is checked.
 
 Changes made by the plugin itself (sticky claims carried over to new builds, propagation to following builds) are
 not restricted. Requests refused by these options are answered with HTTP 403 and a message explaining who can act.
 
-With Configuration as Code, the options are the boolean attributes `protectExistingClaims` and
-`protectedClaimsReasonEditable` of the Claim global configuration.
+With Configuration as Code, the options are the boolean attributes `protectExistingClaims`,
+`protectedClaimsReasonEditable`, `selfClaimOnly` and `selfClaimOnlyIncludesOwners` of the Claim global
+configuration.
 
 ### Limitations
 As the plugin uses a post build action to allow claiming, build or tests marked as failed prior to enabling the plugin will not have any claim action proposed.

@@ -43,5 +43,12 @@
                 <f:checkbox title="${%ProtectedClaimsReasonEditable}"/>
             </f:entry>
         </f:optionalBlock>
+        <f:optionalBlock field="selfClaimOnly" title="${%SelfClaimOnly}" inline="true"
+                         help="/plugin/claim/help-selfClaimOnly.html">
+            <f:entry field="selfClaimOnlyIncludesOwners"
+                     help="/plugin/claim/help-selfClaimOnlyIncludesOwners.html">
+                <f:checkbox title="${%SelfClaimOnlyIncludesOwners}"/>
+            </f:entry>
+        </f:optionalBlock>
     </f:section>
 </j:jelly>

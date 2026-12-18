@@ -81,7 +81,8 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
 
         User currentUser = getCurrentUser();
         User claimedUser = currentUser; // Default to self-assignment
-        String assignee = form.getString("assignee");
+        // the assignee field is not displayed when users can only claim for themselves
+        String assignee = form.optString("assignee", "");
 
         if (!StringUtils.isEmpty(assignee)  && !claimedUser.getId().equals(assignee)) {
             // Validate the specified assignee.
@@ -409,6 +410,15 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
             return false;
         }
         return decideForCurrentUser(ClaimPolicy.Action.REASON_EDIT).isReasonOnly();
+    }
+
+    /**
+     * Whether the current user can only claim for themselves, in which case the assignee is not displayed.
+     * @return true if the current user can only claim for themselves
+     */
+    // jelly
+    public final boolean isSelfClaimOnlyApplicable() {
+        return ClaimPolicy.isSelfClaimOnlyApplicable(ClaimPolicy.Settings.current(), getCurrentAccess());
     }
 
     /**

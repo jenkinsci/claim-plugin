@@ -9,6 +9,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.jenkinsci.plugins.scriptsecurity.sandbox.groovy.SecureGroovyScript;
 import org.kohsuke.accmod.Restricted;
 import org.kohsuke.accmod.restrictions.DoNotUse;
+import org.kohsuke.stapler.HttpResponses;
 import org.kohsuke.stapler.StaplerRequest2;
 import org.kohsuke.stapler.StaplerResponse2;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
@@ -20,8 +21,10 @@ import jakarta.mail.MessagingException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Date;
@@ -91,6 +94,31 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
             claimedUser = resolvedAssignee;
         }
         String reasonProvided = form.getString("reason");
+        if (StringUtils.isEmpty(reasonProvided)) {
+            reasonProvided = null;
+        }
+        boolean sticky = form.getBoolean("sticky");
+        boolean propagated = form.getBoolean("propagateToFollowingBuilds");
+
+        // checked before any change, notification or script evaluation
+        ClaimPolicy.Decision decision = ClaimPolicy.decideClaim(ClaimPolicy.Settings.current(), getClaimState(),
+                currentUser.getId(), new ClaimPolicy.ClaimRequest(claimedUser.getId(), reasonProvided, sticky,
+                        propagated), getCurrentAccess());
+        if (!decision.isAllowed()) {
+            throw HttpResponses.errorWithoutStack(HttpServletResponse.SC_FORBIDDEN, decision.getMessage());
+        }
+        if (decision.isNoChange()) {
+            // the form was submitted again without modification: the claim is left as it is
+            resp.forwardToPreviousPage(req);
+            return;
+        }
+        if (decision.isReasonOnly()) {
+            editReason(reasonProvided);
+            this.getOwner().save();
+            evalGroovyScript();
+            resp.forwardToPreviousPage(req);
+            return;
+        }
 
         // the failure cause is only submitted by the forms displaying it
         if (ClaimBuildFailureAnalyzer.isBFAEnabled() && form.has("errors")) {
@@ -112,16 +140,23 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
             }
         }
 
-        boolean sticky = form.getBoolean("sticky");
-        boolean propagated = form.getBoolean("propagateToFollowingBuilds");
-        if (StringUtils.isEmpty(reasonProvided)) {
-            reasonProvided = null;
-        }
         claim(claimedUser, reasonProvided, currentUser, new Date(), sticky, propagated, true);
         this.getOwner().save();
 
         evalGroovyScript();
         resp.forwardToPreviousPage(req);
+    }
+
+    /**
+     * Updates only the reason of the current claim, keeping its assignee, claimer, date and stickiness.
+     * @param providedReason the new reason
+     */
+    private void editReason(String providedReason) {
+        this.reason = providedReason;
+        User assignee = getUserFromId(claimedBy, false);
+        User claimer = getUserFromId(assignedBy, false);
+        ClaimWebhookNotifier.notify(ClaimWebhook.ClaimEvent.CLAIMED, this, assignee, claimer,
+                providedReason, isSticky(), false);
     }
 
     private static User getCurrentUser() {
@@ -210,6 +245,14 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
             // nothing to drop
             resp.forwardToPreviousPage(req);
             return;
+        }
+
+        // checked before any change, notification or script evaluation
+        User currentUser = getCurrentUser();
+        ClaimPolicy.Decision decision = ClaimPolicy.decideDrop(ClaimPolicy.Settings.current(), getClaimState(),
+                currentUser == null ? null : currentUser.getId(), getCurrentAccess());
+        if (!decision.isAllowed()) {
+            throw HttpResponses.errorWithoutStack(HttpServletResponse.SC_FORBIDDEN, decision.getMessage());
         }
 
         unclaim(false);
@@ -326,17 +369,105 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
 
     // jelly
     public final boolean canReassign() {
-        return !isUserAnonymous() && isClaimed();
+        if (isUserAnonymous() || !isClaimed()) {
+            return false;
+        }
+        ClaimPolicy.Action action = isClaimedByMe() ? ClaimPolicy.Action.CLAIM_FOR_OTHER
+                : ClaimPolicy.Action.REASSIGN;
+        return decideForCurrentUser(action).isAllowed();
     }
 
     // jelly
     public final boolean canClaim() {
-        return !isUserAnonymous() && !isClaimedByMe();
+        if (isUserAnonymous() || isClaimedByMe()) {
+            return false;
+        }
+        ClaimPolicy.Action action = isClaimed() ? ClaimPolicy.Action.TAKE_OVER : ClaimPolicy.Action.NEW_CLAIM;
+        return decideForCurrentUser(action).isAllowed();
     }
 
     // jelly
     public final boolean canRelease() {
-        return !isUserAnonymous() && isClaimedByMe();
+        if (isUserAnonymous() || !isClaimed()) {
+            return false;
+        }
+        if (isClaimedByMe()) {
+            return true;
+        }
+        // when claims are protected, the user who made the claim and the job owners can also drop it
+        return ClaimPolicy.Settings.current().protectExistingClaims()
+                && decideForCurrentUser(ClaimPolicy.Action.DROP).isAllowed();
+    }
+
+    /**
+     * Whether the current user can only edit the reason of the claim (and not choose its assignee).
+     * @return true if the dedicated reason form has to be offered
+     */
+    // jelly
+    public final boolean canEditReason() {
+        if (isUserAnonymous() || !isClaimed() || isClaimedByMe()) {
+            return false;
+        }
+        return decideForCurrentUser(ClaimPolicy.Action.REASON_EDIT).isReasonOnly();
+    }
+
+    /**
+     * Whether a notice explaining who can change the claim has to be displayed to the current user.
+     * @return true if the claim is protected against the current user
+     */
+    // jelly
+    public final boolean isRestrictionNoticeDisplayed() {
+        if (isUserAnonymous()) {
+            return false;
+        }
+        User currentUser = getCurrentUser();
+        return ClaimPolicy.isProtectedAgainst(ClaimPolicy.Settings.current(), getClaimState(),
+                currentUser == null ? null : currentUser.getId(), getCurrentAccess());
+    }
+
+    /**
+     * Text explaining who can change the claim.
+     * @return the localized text
+     */
+    // jelly
+    public final String getRestrictionNotice() {
+        String assignee = getClaimedByName();
+        String claimer = getAssignedByName();
+        if (claimer == null || ClaimPolicy.sameUser(claimedBy, assignedBy)) {
+            return Messages.ClaimPolicy_Notice_Single(assignee);
+        }
+        return Messages.ClaimPolicy_Notice(assignee, claimer);
+    }
+
+    private ClaimPolicy.Decision decideForCurrentUser(ClaimPolicy.Action action) {
+        User currentUser = getCurrentUser();
+        return ClaimPolicy.decide(action, ClaimPolicy.Settings.current(), getClaimState(),
+                currentUser == null ? null : currentUser.getId(), getCurrentAccess());
+    }
+
+    /**
+     * Snapshot of the claim, used to decide on changes.
+     * @return the current claim state
+     */
+    final ClaimPolicy.ClaimState getClaimState() {
+        return new ClaimPolicy.ClaimState(claimed, claimedBy, assignedBy, isSticky(), reason);
+    }
+
+    private ClaimPolicy.Access getCurrentAccess() {
+        return ClaimPolicy.currentAccess(getOwningJob());
+    }
+
+    /**
+     * Gets the job owning the claimed item.
+     * @return the job, or null if it cannot be determined
+     */
+    @CheckForNull
+    final Job<?, ?> getOwningJob() {
+        T owner = getOwner();
+        if (owner instanceof Run<?, ?> run) {
+            return run.getParent();
+        }
+        return null;
     }
 
     protected final boolean isUserAnonymous() {

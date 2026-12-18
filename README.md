@@ -142,6 +142,28 @@ timestamp is too old and deduplicate if needed to protect against replays.
 controller can reach (including internal addresses), and the *Test webhook* button shows the status code or
 error. Redirects are not followed. Webhook URLs are never logged in full (only scheme, host and port).
 
+### Restricting claims
+
+By default, any user who can see a build can claim it for anyone, take over or reassign anyone's claim, and drop it.
+On shared instances, some administrators prefer claims to be an ownership record, so that people stay accountable
+for the failures they claimed. The *Restrictions* block under *Manage Jenkins → System → Claim* offers the
+following options. They are all **disabled by default**, so upgrading the plugin does not change anything.
+
+* **Protect existing claims**: an existing claim can only be taken over, reassigned or dropped by the users
+  involved in it (its assignee and the user who made the claim) and by job owners. Claiming an unclaimed build or
+  test is not affected. Other users see who can change the claim.
+  * **Let anyone edit the reason**: any user can still edit the reason of a protected claim. Only the reason is
+    updated; the assignee, the user who made the claim, the claim date and the stickiness are kept.
+
+*Job owners* are the users with the *Job/Configure* permission on the job (administrators included). They can
+change any claim.
+
+Changes made by the plugin itself (sticky claims carried over to new builds, propagation to following builds) are
+not restricted. Requests refused by these options are answered with HTTP 403 and a message explaining who can act.
+
+With Configuration as Code, the options are the boolean attributes `protectExistingClaims` and
+`protectedClaimsReasonEditable` of the Claim global configuration.
+
 ### Limitations
 As the plugin uses a post build action to allow claiming, build or tests marked as failed prior to enabling the plugin will not have any claim action proposed.
 

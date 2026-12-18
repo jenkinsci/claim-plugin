@@ -72,6 +72,17 @@ public final class ClaimConfig extends GlobalConfiguration {
     private boolean allowUsersToConfigureEmailPreferences;
 
     /**
+     * When enabled, only the users involved in a claim (assignee and claimer) and the job owners can take over,
+     * reassign or drop it.
+     */
+    private boolean protectExistingClaims;
+
+    /**
+     * When enabled together with {@link #protectExistingClaims}, anyone can edit the reason of a claim.
+     */
+    private boolean protectedClaimsReasonEditable;
+
+    /**
      * Groovy script to be run when a claim is changed.
      */
     @Deprecated
@@ -105,6 +116,8 @@ public final class ClaimConfig extends GlobalConfiguration {
         sortUsersByFullName = formData.getBoolean("sortUsersByFullName");
         emailDisplayedForAssigneesList = formData.getBoolean("emailDisplayedForAssigneesList");
         allowUsersToConfigureEmailPreferences = formData.getBoolean("allowUsersToConfigureEmailPreferences");
+        protectExistingClaims = formData.optBoolean("protectExistingClaims");
+        protectedClaimsReasonEditable = formData.optBoolean("protectedClaimsReasonEditable");
         setGroovyTrigger(req.bindJSON(SecureGroovyScript.class, formData.getJSONObject("groovyTrigger")));
         // Bound explicitly (not only via the @DataBoundSetter): when the last webhook is removed in the UI the
         // "webhooks" key is absent from the submitted JSON, so the setter would not be invoked and the old list kept.
@@ -229,6 +242,40 @@ public final class ClaimConfig extends GlobalConfiguration {
 
     public void setAllowUsersToConfigureEmailPreferences(boolean allowUsersToConfigureEmailPreferences) {
         this.allowUsersToConfigureEmailPreferences = allowUsersToConfigureEmailPreferences;
+    }
+
+    /**
+     * Returns true if only the users involved in a claim and the job owners can change it.
+     * @return true if existing claims are protected
+     */
+    public boolean isProtectExistingClaims() {
+        return protectExistingClaims;
+    }
+
+    /**
+     * Sets whether only the users involved in a claim and the job owners can change it.
+     * @param protectExistingClaims true to protect existing claims
+     */
+    @DataBoundSetter
+    public void setProtectExistingClaims(boolean protectExistingClaims) {
+        this.protectExistingClaims = protectExistingClaims;
+    }
+
+    /**
+     * Returns true if anyone can edit the reason of a protected claim.
+     * @return true if the reason of protected claims can be edited by anyone
+     */
+    public boolean isProtectedClaimsReasonEditable() {
+        return protectedClaimsReasonEditable;
+    }
+
+    /**
+     * Sets whether anyone can edit the reason of a protected claim.
+     * @param protectedClaimsReasonEditable true to let anyone edit the reason
+     */
+    @DataBoundSetter
+    public void setProtectedClaimsReasonEditable(boolean protectedClaimsReasonEditable) {
+        this.protectedClaimsReasonEditable = protectedClaimsReasonEditable;
     }
 
     @NonNull

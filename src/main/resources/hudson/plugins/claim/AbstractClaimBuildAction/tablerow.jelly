@@ -27,7 +27,18 @@
                 </a>
                 <j:set var="linkWritten" value="true"/>
             </j:if>
-            <div class="claimHoverPopup" style="display:none; z-index:1000; min-width: 500px;">
+            <j:set var="canEditReason" value="${it.canEditReason()}"/>
+            <j:if test="${canEditReason}">
+                <j:if test="${linkWritten}"><st:nbsp/></j:if>
+                <a id="editReason" href="#">
+                    <j:out value="${it.messageProvider.getEditReasonActionText()}"/>
+                </a>
+                <j:set var="linkWritten" value="true"/>
+            </j:if>
+            <j:if test="${it.isRestrictionNoticeDisplayed()}">
+                <div class="claim-restriction-notice">${it.restrictionNotice}</div>
+            </j:if>
+            <div class="claimHoverPopup claim-popup" style="display:none; z-index:1000; min-width: 500px;">
                 <f:block>
                     <j:set var="descriptor" value="${it.descriptor}"/>
                     <f:form method="post" action="${it.getAbsoluteUrl()}/claim/claim" name="claim">
@@ -63,6 +74,29 @@
                     </f:form>
                 </f:block>
             </div>
+            <j:if test="${canEditReason}">
+                <div class="claimReasonPopup claim-popup" style="display:none; z-index:1000; min-width: 500px;">
+                    <f:block>
+                        <f:form method="post" action="${it.getAbsoluteUrl()}/claim/claim" name="claimReason">
+                            <input type="hidden" name="assignee" value="${it.claimedBy}"/>
+                            <input type="hidden" name="sticky" value="${it.sticky}"/>
+                            <input type="hidden" name="propagateToFollowingBuilds" value="false"/>
+                            <f:entry title="${%Reason}" help="/plugin/claim/help-reason.html">
+                                <f:textarea name="reason" value="${it.reason}"/>
+                            </f:entry>
+                            <f:block>
+                                <div class="jenkins-buttons-row jenkins-buttons-row--equal-width" style="justify-content: right;">
+                                    <f:submit value="${%Save}"/>
+                                    <button type="button" name="Cancel" formNoValidate="formNoValidate"
+                                            class="jenkins-button jenkins-submit-button claim-hide-popup">
+                                        ${%Cancel}
+                                    </button>
+                                </div>
+                            </f:block>
+                        </f:form>
+                    </f:block>
+                </div>
+            </j:if>
         </td>
     </j:if>
 </j:jelly>

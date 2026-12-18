@@ -1,11 +1,12 @@
-function showPopup() {
-    var hp = document.getElementById("claimHoverPopup");
+function showPopup(popupId) {
+    var hp = document.getElementById(popupId || "claimHoverPopup");
     hp.style.display = "block";
 }
 
 function hidePopup() {
-    var hp = document.getElementById("claimHoverPopup");
-    hp.style.display = "none";
+    document.querySelectorAll(".claim-popup").forEach(function (hp) {
+        hp.style.display = "none";
+    });
 }
 
 function display(error) {
@@ -26,6 +27,13 @@ Behaviour.specify("A#reassign", "AbstractClaimBuildAction_reassign", 0, function
     element.addEventListener("click", (event) => {
         event.preventDefault();
         showPopup();
+    });
+});
+
+Behaviour.specify("A#editReason", "AbstractClaimBuildAction_editReason", 0, function (element) {
+    element.addEventListener("click", (event) => {
+        event.preventDefault();
+        showPopup("claimReasonPopup");
     });
 });
 

@@ -1,6 +1,6 @@
-function showPopup(hoveritem) {
+function showPopup(hoveritem, popupClass) {
     var row = hoveritem.closest('tr');
-    var hp = row.querySelector(".claimHoverPopup");
+    var hp = row.querySelector(popupClass || ".claimHoverPopup");
     if (hp) {
         hp.style.display = "block";
     } else {
@@ -10,12 +10,9 @@ function showPopup(hoveritem) {
 
 function hidePopup(hoveritem) {
     var row = hoveritem.closest('tr');
-    var hp = row.querySelector(".claimHoverPopup");
-    if (hp) {
+    row.querySelectorAll(".claim-popup").forEach(function (hp) {
         hp.style.display = "none";
-    } else {
-        console.error("Claim popup not found in the same row.");
-    }
+    });
 }
 
 function display(hoveritem, error) {
@@ -37,6 +34,13 @@ Behaviour.specify("A#reassign", "AbstractClaimBuildAction_reassign", 0, function
     element.addEventListener("click", (event) => {
         event.preventDefault();
         showPopup(event.target.closest("a#reassign"));
+    });
+});
+
+Behaviour.specify("A#editReason", "AbstractClaimBuildAction_editReason", 0, function (element) {
+    element.addEventListener("click", (event) => {
+        event.preventDefault();
+        showPopup(event.target.closest("a#editReason"), ".claimReasonPopup");
     });
 });
 

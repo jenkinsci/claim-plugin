@@ -8,6 +8,9 @@
         <p>
             <j:out value="${it.messageProvider.getFullClaimDescription(it.noun)}"/>
         </p>
+        <j:if test="${it.isRestrictionNoticeDisplayed()}">
+            <p class="claim-restriction-notice">${it.restrictionNotice}</p>
+        </j:if>
         <p>
             <j:set var="linkWritten" value="false"/>
             <j:if test="${it.canClaim()}">
@@ -31,6 +34,14 @@
                 </a>
                 <j:set var="linkWritten" value="true"/>
             </j:if>
+            <j:set var="canEditReason" value="${it.canEditReason()}"/>
+            <j:if test="${canEditReason}">
+                <j:if test="${linkWritten}"><st:nbsp/></j:if>
+                <a id="editReason" href="#">
+                    <j:out value="${it.messageProvider.getEditReasonActionText()}"/>
+                </a>
+                <j:set var="linkWritten" value="true"/>
+            </j:if>
         </p>
         <j:if test="${it.hasReason()}">
             <p>
@@ -39,7 +50,7 @@
                 <j:out value="${h.escape(it.reason)}"/>
             </p>
         </j:if>
-        <div id="claimHoverPopup" style="display:none; z-index:1000; min-width: 500px;">
+        <div id="claimHoverPopup" class="claim-popup" style="display:none; z-index:1000; min-width: 500px;">
             <f:block>
                 <j:set var="descriptor" value="${it.descriptor}"/>
                 ${messageProvider.shortClaimDescription}
@@ -76,5 +87,28 @@
                 </f:form>
             </f:block>
         </div>
+        <j:if test="${canEditReason}">
+            <div id="claimReasonPopup" class="claim-popup" style="display:none; z-index:1000; min-width: 500px;">
+                <f:block>
+                    <f:form method="post" action="claim/claim" name="claimReason">
+                        <input type="hidden" name="assignee" value="${it.claimedBy}"/>
+                        <input type="hidden" name="sticky" value="${it.sticky}"/>
+                        <input type="hidden" name="propagateToFollowingBuilds" value="false"/>
+                        <f:entry title="${%Reason}" help="/plugin/claim/help-reason.html">
+                            <f:textarea name="reason" value="${it.reason}"/>
+                        </f:entry>
+                        <f:block>
+                            <div class="jenkins-buttons-row jenkins-buttons-row--equal-width" style="justify-content: right;">
+                                <f:submit value="${%Save}"/>
+                                <button type="button" name="Cancel" formNoValidate="formNoValidate"
+                                        class="jenkins-button jenkins-submit-button claim-hide-popup">
+                                    ${%Cancel}
+                                </button>
+                            </div>
+                        </f:block>
+                    </f:form>
+                </f:block>
+            </div>
+        </j:if>
     </t:summary>
 </j:jelly>

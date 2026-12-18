@@ -50,5 +50,8 @@
                 <f:checkbox title="${%SelfClaimOnlyIncludesOwners}"/>
             </f:entry>
         </f:optionalBlock>
+        <f:entry field="assigneesMustReadJob" help="/plugin/claim/help-assigneesMustReadJob.html">
+            <f:checkbox title="${%AssigneesMustReadJob}"/>
+        </f:entry>
     </f:section>
 </j:jelly>

@@ -79,6 +79,9 @@ public abstract class DescribableTestAction extends TestAction implements Descri
             List<User> l = new ArrayList<>(c);
             l.sort(getComparator());
             for (User u : l) {
+                if (settings.assigneesMustReadJob() && !access.canRead(u.getId())) {
+                    continue;
+                }
                 items.add(getUserDisplayName(u), u.getId());
             }
 

@@ -30,6 +30,7 @@ class ClaimConfigRestrictionsTest {
         assertEquals(expected, config.isProtectedClaimsReasonEditable());
         assertEquals(expected, config.isSelfClaimOnly());
         assertEquals(expected, config.isSelfClaimOnlyIncludesOwners());
+        assertEquals(expected, config.isAssigneesMustReadJob());
     }
 
     private static void assertEquals(boolean expected, boolean actual) {
@@ -48,6 +49,7 @@ class ClaimConfigRestrictionsTest {
         config.setProtectedClaimsReasonEditable(true);
         config.setSelfClaimOnly(true);
         config.setSelfClaimOnlyIncludesOwners(true);
+        config.setAssigneesMustReadJob(true);
         j.configRoundtrip();
         assertAllRestrictions(ClaimConfig.get(), true);
     }
@@ -69,16 +71,19 @@ class ClaimConfigRestrictionsTest {
         assertFalse(config.isProtectedClaimsReasonEditable());
         assertTrue(config.isSelfClaimOnly());
         assertFalse(config.isSelfClaimOnlyIncludesOwners());
+        assertFalse(config.isAssigneesMustReadJob());
     }
 
     @Test
     void restrictionsArePersisted() throws Exception {
         ClaimConfig config = ClaimConfig.get();
         config.setProtectExistingClaims(true);
+        config.setAssigneesMustReadJob(true);
         config.save();
         ClaimConfig reloaded = new ClaimConfig();
         assertTrue(reloaded.isProtectExistingClaims());
         assertFalse(reloaded.isSelfClaimOnly());
+        assertTrue(reloaded.isAssigneesMustReadJob());
     }
 
     @Test

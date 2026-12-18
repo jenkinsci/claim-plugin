@@ -55,9 +55,11 @@
                 <j:set var="descriptor" value="${it.descriptor}"/>
                 ${messageProvider.shortClaimDescription}
                 <f:form method="post" action="claim/claim" name="claim">
-                    <f:entry title="${%Assignee}" field="assignee" help="/plugin/claim/help-assignee.html">
-                        <f:select />
-                    </f:entry>
+                    <j:if test="${!it.isSelfClaimOnlyApplicable()}">
+                        <f:entry title="${%Assignee}" field="assignee" help="/plugin/claim/help-assignee.html">
+                            <f:select />
+                        </f:entry>
+                    </j:if>
                     <j:if test="${it.isBFAEnabled()}">
                         <f:entry title="${%Error}" field="errors" help="/plugin/claim/help-errors.html">
                             <f:select clazz="claim-bfa-display-error"/>

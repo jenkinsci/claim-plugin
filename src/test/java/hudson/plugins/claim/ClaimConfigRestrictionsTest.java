@@ -28,6 +28,8 @@ class ClaimConfigRestrictionsTest {
     private static void assertAllRestrictions(ClaimConfig config, boolean expected) {
         assertEquals(expected, config.isProtectExistingClaims());
         assertEquals(expected, config.isProtectedClaimsReasonEditable());
+        assertEquals(expected, config.isSelfClaimOnly());
+        assertEquals(expected, config.isSelfClaimOnlyIncludesOwners());
     }
 
     private static void assertEquals(boolean expected, boolean actual) {
@@ -44,6 +46,8 @@ class ClaimConfigRestrictionsTest {
         ClaimConfig config = ClaimConfig.get();
         config.setProtectExistingClaims(true);
         config.setProtectedClaimsReasonEditable(true);
+        config.setSelfClaimOnly(true);
+        config.setSelfClaimOnlyIncludesOwners(true);
         j.configRoundtrip();
         assertAllRestrictions(ClaimConfig.get(), true);
     }
@@ -58,10 +62,13 @@ class ClaimConfigRestrictionsTest {
     void parentOptionsCanBeEnabledAlone() throws Exception {
         ClaimConfig config = ClaimConfig.get();
         config.setProtectExistingClaims(true);
+        config.setSelfClaimOnly(true);
         j.configRoundtrip();
         config = ClaimConfig.get();
         assertTrue(config.isProtectExistingClaims());
         assertFalse(config.isProtectedClaimsReasonEditable());
+        assertTrue(config.isSelfClaimOnly());
+        assertFalse(config.isSelfClaimOnlyIncludesOwners());
     }
 
     @Test
@@ -71,6 +78,7 @@ class ClaimConfigRestrictionsTest {
         config.save();
         ClaimConfig reloaded = new ClaimConfig();
         assertTrue(reloaded.isProtectExistingClaims());
+        assertFalse(reloaded.isSelfClaimOnly());
     }
 
     @Test

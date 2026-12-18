@@ -6,7 +6,10 @@ import hudson.tasks.Mailer;
 import hudson.tasks.junit.TestAction;
 import hudson.util.ListBoxModel;
 import jenkins.model.Jenkins;
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import org.kohsuke.stapler.AncestorInPath;
+import org.kohsuke.stapler.Stapler;
+import org.kohsuke.stapler.StaplerRequest2;
 
 import java.util.*;
 
@@ -33,7 +36,22 @@ public abstract class DescribableTestAction extends TestAction implements Descri
         @SuppressWarnings("lgtm[jenkins/csrf]")
         public ListBoxModel doFillAssigneeItems() {
             Jenkins.get().checkPermission(Jenkins.READ);
+            // The job is looked up in the request ancestors rather than through an @AncestorInPath parameter, so
+            // that this method keeps its signature. The fill URL is relative to the build (also for test claims).
+            Job<?, ?> job = null;
+            StaplerRequest2 request = Stapler.getCurrentRequest2();
+            if (request != null) {
+                job = request.findAncestorObject(Job.class);
+            }
+            return fillAssigneeItems(job);
+        }
 
+        /**
+         * Lists the users a claim can be assigned to, the current user first.
+         * @param job the job owning the claimed item, or null if unknown
+         * @return the assignee list
+         */
+        ListBoxModel fillAssigneeItems(@CheckForNull Job<?, ?> job) {
             ListBoxModel items = new ListBoxModel();
 
             // sort in case the users are not already in sort order
@@ -46,6 +64,13 @@ public abstract class DescribableTestAction extends TestAction implements Descri
             if (currentUser != null) {
                 items.add(getUserDisplayName(currentUser), currentUser.getId());
             }
+
+            ClaimPolicy.Settings settings = ClaimPolicy.Settings.current();
+            ClaimPolicy.Access access = ClaimPolicy.currentAccess(job);
+            if (ClaimPolicy.isSelfClaimOnlyApplicable(settings, access)) {
+                return items;
+            }
+
             Collection<User> c = User.getAll();
             if (currentUser != null) {
                 c.remove(currentUser);

@@ -8,12 +8,19 @@ import com.sonyericsson.jenkins.plugins.bfa.model.FoundFailureCause;
 import hudson.model.Build;
 import hudson.model.Project;
 import hudson.security.FullControlOnceLoggedInAuthorizationStrategy;
+import net.sf.json.JSONObject;
+import org.htmlunit.HttpMethod;
+import org.htmlunit.Page;
+import org.htmlunit.WebRequest;
+import org.htmlunit.util.NameValuePair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.FailureBuilder;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -115,6 +122,34 @@ class ClaimBFATest {
             assertThat(action.isClaimed(), is(false));
             assertTrue(page.asXml().contains(IDENTIFIED_PROBLEMS));
             assertTrue(page.asXml().contains("No identified problem"));
+        }
+    }
+
+    @Test
+    void formWithoutFailureCauseKeepsTheIdentifiedProblem() throws Exception {
+        try (JenkinsRule.WebClient webClient = j.createWebClient()) {
+            ClaimBuildAction action = applyClaimWithFailureCauseSelected(webClient, "claim", CAUSE_NAME_2, REASON,
+                    CAUSE_DESCRIPTION_2);
+            List<FoundFailureCause> before = new ArrayList<>(
+                    build.getAction(FailureCauseBuildAction.class).getFoundFailureCauses());
+
+            // fields of the reason form, which does not display the failure cause
+            JSONObject json = new JSONObject();
+            json.put("assignee", "user1");
+            json.put("reason", "updated reason");
+            json.put("sticky", true);
+            json.put("propagateToFollowingBuilds", false);
+            webClient.setThrowExceptionOnFailingStatusCode(false);
+            webClient.getOptions().setRedirectEnabled(false);
+            WebRequest request = new WebRequest(new URL(j.getURL(), build.getUrl() + "claim/claim"),
+                    HttpMethod.POST);
+            request.setRequestParameters(List.of(new NameValuePair("json", json.toString())));
+            webClient.addCrumb(request);
+            Page page = webClient.getPage(request);
+
+            assertThat(page.getWebResponse().getStatusCode(), is(HttpURLConnection.HTTP_MOVED_TEMP));
+            assertThat(action.getReason(), is("updated reason"));
+            assertThat(build.getAction(FailureCauseBuildAction.class).getFoundFailureCauses(), is(before));
         }
     }
 

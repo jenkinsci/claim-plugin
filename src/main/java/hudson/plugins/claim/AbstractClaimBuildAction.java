@@ -4,6 +4,7 @@ import groovy.lang.Binding;
 import hudson.model.*;
 import hudson.security.ACL;
 import jenkins.model.Jenkins;
+import net.sf.json.JSONObject;
 import org.apache.commons.lang3.StringUtils;
 import org.jenkinsci.plugins.scriptsecurity.sandbox.groovy.SecureGroovyScript;
 import org.kohsuke.accmod.Restricted;
@@ -73,10 +74,11 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
     public final void doClaim(StaplerRequest2 req, StaplerResponse2 resp)
             throws Exception {
         Jenkins.get().checkPermission(Jenkins.READ);
+        JSONObject form = req.getSubmittedForm();
 
         User currentUser = getCurrentUser();
         User claimedUser = currentUser; // Default to self-assignment
-        String assignee = req.getSubmittedForm().getString("assignee");
+        String assignee = form.getString("assignee");
 
         if (!StringUtils.isEmpty(assignee)  && !claimedUser.getId().equals(assignee)) {
             // Validate the specified assignee.
@@ -88,10 +90,11 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
             }
             claimedUser = resolvedAssignee;
         }
-        String reasonProvided = req.getSubmittedForm().getString("reason");
+        String reasonProvided = form.getString("reason");
 
-        if (ClaimBuildFailureAnalyzer.isBFAEnabled()) {
-            String error = req.getSubmittedForm().getString("errors");
+        // the failure cause is only submitted by the forms displaying it
+        if (ClaimBuildFailureAnalyzer.isBFAEnabled() && form.has("errors")) {
+            String error = form.getString("errors");
             bfaClaimer = new ClaimBuildFailureAnalyzer(error);
             if (getOwner() instanceof Run) {
                 Run run = (Run) getOwner();
@@ -109,8 +112,8 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
             }
         }
 
-        boolean sticky = req.getSubmittedForm().getBoolean("sticky");
-        boolean propagated = req.getSubmittedForm().getBoolean("propagateToFollowingBuilds");
+        boolean sticky = form.getBoolean("sticky");
+        boolean propagated = form.getBoolean("propagateToFollowingBuilds");
         if (StringUtils.isEmpty(reasonProvided)) {
             reasonProvided = null;
         }
@@ -202,6 +205,12 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
     public final void doUnclaim(StaplerRequest2 req, StaplerResponse2 resp)
             throws ServletException, IOException {
         Jenkins.get().checkPermission(Jenkins.READ);
+
+        if (!isClaimed()) {
+            // nothing to drop
+            resp.forwardToPreviousPage(req);
+            return;
+        }
 
         unclaim(false);
 

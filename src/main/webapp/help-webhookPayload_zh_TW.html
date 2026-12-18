@@ -1,0 +1,27 @@
+<div>
+    <p>每個事件都會以 HTTP <code>POST</code> 傳送，<code>Content-Type</code> 為 <code>application/json</code>，並附上下列標頭:</p>
+    <ul>
+        <li><code>X-Claim-Event</code>: <code>claimed</code>、<code>unclaimed</code> 或 <code>test</code></li>
+        <li><code>X-Claim-Signature: sha256=&lt;hex&gt;</code>: 原始內容的 HMAC-SHA256，僅在設定了密鑰時才會附上</li>
+    </ul>
+    <p>沒有值的欄位 (例如 <code>reason</code>) 會被省略。任何 2xx 回應都視為成功。
+        同時為多個測試認帳時，每個測試會各傳送一個事件。</p>
+<pre>{
+  "event": "claimed",              // "claimed" | "unclaimed"
+  "type": "test",                  // "test" | "build"
+  "jenkinsUrl": "https://jenkins.example.com/",
+  "job": "folder/my-job",
+  "build": 42,
+  "buildUrl": "https://jenkins.example.com/job/folder/job/my-job/42/",
+  "test": "junit/pkg/MyClass/myMethod",   // only for type "test"
+  "testUrl": "https://jenkins.example.com/job/folder/job/my-job/42/testReport/junit/pkg/MyClass/myMethod",
+  "claimedBy":   { "id": "alice", "name": "Alice A." },  // on "unclaimed": the previous claimant
+  "triggeredBy": { "id": "bob",   "name": "Bob B." },    // user who claimed/assigned/unclaimed
+  "reason": "Known flaky, see TICKET-123",
+  "sticky": true,
+  "propagated": false,             // true if the claim is also applied to following builds
+  "timestamp": "2026-11-11T10:00:00Z"
+}</pre>
+    <p><em>測試 Webhook</em> 按鈕會傳送:</p>
+<pre>{ "event": "test", "message": "Test event from the Jenkins Claim plugin", "jenkinsUrl": "https://jenkins.example.com/" }</pre>
+</div>

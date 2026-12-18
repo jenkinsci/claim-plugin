@@ -6,6 +6,7 @@ import hudson.model.BuildListener;
 import hudson.model.FreeStyleBuild;
 import hudson.model.FreeStyleProject;
 import hudson.model.Item;
+import hudson.model.Job;
 import hudson.model.User;
 import hudson.plugins.claim.utils.TestBuilder;
 import hudson.security.ACL;
@@ -13,7 +14,9 @@ import hudson.security.ACLContext;
 import hudson.tasks.junit.CaseResult;
 import hudson.tasks.junit.JUnitResultArchiver;
 import hudson.tasks.junit.TestResultAction;
+import hudson.util.ListBoxModel;
 import jenkins.model.Jenkins;
+import net.sf.json.JSONArray;
 import net.sf.json.JSONObject;
 import org.htmlunit.HttpMethod;
 import org.htmlunit.Page;
@@ -21,6 +24,7 @@ import org.htmlunit.WebRequest;
 import org.htmlunit.html.HtmlForm;
 import org.htmlunit.html.HtmlFormUtil;
 import org.htmlunit.html.HtmlPage;
+import org.htmlunit.html.HtmlSelect;
 import org.htmlunit.util.NameValuePair;
 import org.jenkinsci.plugins.scriptsecurity.sandbox.groovy.SecureGroovyScript;
 import org.jenkinsci.plugins.scriptsecurity.scripts.ScriptApproval;
@@ -33,11 +37,14 @@ import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -470,11 +477,79 @@ class ClaimRestrictionsTest {
         assertFalse(testAction().isClaimed());
     }
 
+    // ---- self claim only
+
+    @Test
+    void claimWithoutAssigneeClaimsForCurrentUserWhenNoOptionIsEnabled() throws Exception {
+        assertFalse(config().isProtectExistingClaims());
+        assertFalse(config().isSelfClaimOnly());
+        JSONObject withoutAssignee = form(READER);
+        withoutAssignee.remove("assignee");
+
+        assertEquals(REDIRECT, claimBuild(READER, withoutAssignee));
+        ClaimBuildAction action = buildAction();
+        assertTrue(action.isClaimed());
+        assertEquals(READER, action.getClaimedBy());
+        assertEquals(READER, action.getAssignedBy());
+    }
+
+    @Test
+    void readerCanOnlyClaimBuildForThemselves() throws Exception {
+        config().setSelfClaimOnly(true);
+        Response refused = post(READER, buildClaimUrl() + "claim", form(ASSIGNEE));
+        assertEquals(FORBIDDEN, refused.status());
+        assertThat(refused.content(), containsString("only claim for yourself"));
+        assertFalse(buildAction().isClaimed());
+
+        // the assignee field is not submitted when it is hidden
+        JSONObject withoutAssignee = form(READER);
+        withoutAssignee.remove("assignee");
+        assertEquals(REDIRECT, claimBuild(READER, withoutAssignee));
+        assertEquals(READER, buildAction().getClaimedBy());
+
+        // reassigning one's own claim to someone else
+        assertEquals(FORBIDDEN, claimBuild(READER, form(ASSIGNEE)));
+        assertEquals(READER, buildAction().getClaimedBy());
+    }
+
+    @Test
+    void readerCanTakeOverInTheirOwnNameWithSelfClaimOnly() throws Exception {
+        config().setSelfClaimOnly(true);
+        givenBuildClaimed();
+        assertEquals(REDIRECT, claimBuild(READER, form(READER)));
+        assertEquals(READER, buildAction().getClaimedBy());
+    }
+
+    @Test
+    void jobOwnerCanClaimBuildForOthersUnlessIncluded() throws Exception {
+        config().setSelfClaimOnly(true);
+        assertEquals(REDIRECT, claimBuild(OWNER, form(ASSIGNEE)));
+        assertEquals(ASSIGNEE, buildAction().getClaimedBy());
+        buildAction().unclaim(false);
+
+        config().setSelfClaimOnlyIncludesOwners(true);
+        assertEquals(FORBIDDEN, claimBuild(OWNER, form(ASSIGNEE)));
+        assertFalse(buildAction().isClaimed());
+        assertEquals(FORBIDDEN, claimBuild(ADMIN, form(ASSIGNEE)));
+        assertFalse(buildAction().isClaimed());
+    }
+
+    @Test
+    void selfClaimOnlyTestClaim() throws Exception {
+        config().setSelfClaimOnly(true);
+        assertEquals(FORBIDDEN, claimTest(READER, form(ASSIGNEE)));
+        assertFalse(testAction().isClaimed());
+        assertEquals(REDIRECT, claimTest(READER, form(READER)));
+        assertEquals(READER, testAction().getClaimedBy());
+    }
+
     // ---- system changes stay unrestricted
 
     @Test
     void stickyClaimIsCopiedToNextBuildWithAllRestrictions() throws Exception {
         config().setProtectExistingClaims(true);
+        config().setSelfClaimOnly(true);
+        config().setSelfClaimOnlyIncludesOwners(true);
         givenBuildClaimed();
         FreeStyleBuild next = j.buildAndAssertStatus(hudson.model.Result.FAILURE, project);
         ClaimBuildAction nextAction = next.getAction(ClaimBuildAction.class);
@@ -515,6 +590,7 @@ class ClaimRestrictionsTest {
         assertFalse(as(READER, action::canRelease));
         assertFalse(as(READER, action::canEditReason));
         assertFalse(as(READER, action::isRestrictionNoticeDisplayed));
+        assertFalse(as(READER, action::isSelfClaimOnlyApplicable));
         assertFalse(as(ASSIGNEE, action::canClaim));
         assertTrue(as(ASSIGNEE, action::canRelease));
         assertTrue(as(ASSIGNEE, action::canReassign));
@@ -555,6 +631,37 @@ class ClaimRestrictionsTest {
     }
 
     @Test
+    void uiHelpersFollowSelfClaimOnly() {
+        config().setSelfClaimOnly(true);
+        ClaimBuildAction action = givenBuildClaimed();
+        assertTrue(as(READER, action::isSelfClaimOnlyApplicable));
+        assertTrue(as(READER, action::canClaim));
+        assertFalse(as(READER, action::canReassign));
+        assertFalse(as(ASSIGNEE, action::canReassign));
+        assertTrue(as(READER, action::canEditReason));
+        assertFalse(as(OWNER, action::isSelfClaimOnlyApplicable));
+        assertTrue(as(OWNER, action::canReassign));
+    }
+
+    @Test
+    void buildPageHidesAssigneeAndReassignWithSelfClaimOnly() throws Exception {
+        config().setSelfClaimOnly(true);
+        givenBuildClaimed();
+        try (JenkinsRule.WebClient wc = j.createWebClient()) {
+            wc.login(READER);
+            HtmlPage page = wc.goTo(build.getUrl());
+            assertNotNull(page.getElementById("claim"));
+            assertNull(page.getElementById("reassign"));
+            assertTrue(page.getFormByName("claim").getSelectsByName("_.assignee").isEmpty());
+
+            wc.login(OWNER);
+            page = wc.goTo(build.getUrl());
+            assertNotNull(page.getElementById("reassign"));
+            assertFalse(page.getFormByName("claim").getSelectsByName("_.assignee").isEmpty());
+        }
+    }
+
+    @Test
     void buildPageShowsNoticeAndEditsTheReason() throws Exception {
         config().setProtectExistingClaims(true);
         config().setProtectedClaimsReasonEditable(true);
@@ -575,6 +682,67 @@ class ClaimRestrictionsTest {
         assertEquals(ASSIGNEE, action.getClaimedBy());
         assertEquals(CLAIMER, action.getAssignedBy());
         assertEquals(claimDate, action.getClaimDate());
+    }
+
+    // ---- assignee list
+
+    private String[] assignees(String userId, Job<?, ?> job) {
+        try (ACLContext ignored = ACL.as2(user(userId).impersonate2())) {
+            ListBoxModel items = DescribableTestAction.DESCRIPTOR.fillAssigneeItems(job);
+            return items.stream().map(o -> o.value).filter(o -> !ACL.SYSTEM_USERNAME.equals(o))
+                    .toArray(String[]::new);
+        }
+    }
+
+    @Test
+    void assigneeListIsUnchangedByDefault() {
+        assertArrayEquals(new String[] {READER, ADMIN, ASSIGNEE, CLAIMER, OWNER, OUTSIDER},
+                assignees(READER, project));
+    }
+
+    @Test
+    void assigneeListOnlyContainsCurrentUserWithSelfClaimOnly() {
+        config().setSelfClaimOnly(true);
+        assertArrayEquals(new String[] {READER}, assignees(READER, project));
+        assertEquals(6, assignees(OWNER, project).length);
+        config().setSelfClaimOnlyIncludesOwners(true);
+        assertArrayEquals(new String[] {OWNER}, assignees(OWNER, project));
+    }
+
+    @Test
+    void assigneeListResolvesTheJobFromTheBuildPage() throws Exception {
+        assertFillUrlResolvesJob(build.getUrl());
+    }
+
+    @Test
+    void assigneeListResolvesTheJobFromTheTestPage() throws Exception {
+        assertFillUrlResolvesJob(testPageUrl());
+    }
+
+    /**
+     * The job owner is only owner of the jobs, not of Jenkins: with self claim only, the full list is returned only if
+     * the job is found from the fill URL used by the page.
+     */
+    private void assertFillUrlResolvesJob(String pageUrl) throws Exception {
+        config().setSelfClaimOnly(true);
+        try (JenkinsRule.WebClient wc = j.createWebClient()) {
+            wc.login(OWNER);
+            HtmlPage page = wc.goTo(pageUrl);
+            List<HtmlSelect> selects = page.getFormByName("claim").getSelectsByName("_.assignee");
+            assertEquals(1, selects.size());
+            String fillUrl = selects.get(0).getAttribute("fillUrl");
+            assertThat(fillUrl, containsString("/" + (pageUrl.startsWith("job/t/") ? "job/t/" : "job/x/")));
+            Page result = wc.getPage(new URL(j.getURL(), fillUrl));
+            JSONArray values = JSONObject.fromObject(result.getWebResponse().getContentAsString())
+                    .getJSONArray("values");
+            List<String> ids = new ArrayList<>();
+            for (Object value : values) {
+                ids.add(((JSONObject) value).getString("value"));
+            }
+            assertThat(ids, hasItem(ASSIGNEE));
+            assertThat(ids, hasItem(READER));
+            assertEquals(OWNER, ids.get(0), Arrays.toString(ids.toArray()));
+        }
     }
 
     /**

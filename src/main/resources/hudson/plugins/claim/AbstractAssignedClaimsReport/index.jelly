@@ -123,7 +123,7 @@
 						<th>${%Build}</th>
 						<th>${%Test}</th>
 						<th initialSortDir="up">${%Date}</th>
-						<th tooltip="{%Age.tooltip}">${%Age}</th>
+						<th tooltip="${%Age.tooltip}">${%Age}</th>
 						<th>${%Status}</th>
 					</tr>
 				</thead>

@@ -21,7 +21,7 @@
     <f:entry title="${%Secret}" field="secret">
         <f:password/>
     </f:entry>
-    <f:entry title="${%Timeout (seconds)}" field="timeoutSeconds">
+    <f:entry title="${%TimeoutSeconds}" field="timeoutSeconds">
         <f:number default="5" min="1" max="60"/>
     </f:entry>
     <f:entry title="${%Payload format}" help="/plugin/claim/help-webhookPayload.html">

@@ -41,9 +41,16 @@ public class UserClaimsAction extends AbstractAssignedClaimsReport {
 
     @Override
     protected boolean isDisplayed(AbstractClaimBuildAction<?> claimAction) {
-        return super.isDisplayed(claimAction)
-            && User.get(claimAction.getClaimedBy(), false, Collections.emptyMap()).getId()
-                .equals(targetUser.getId());
+        return super.isDisplayed(claimAction) && isClaimedByTargetUser(claimAction.getClaimedBy());
+    }
+
+    private boolean isClaimedByTargetUser(String claimedBy) {
+        if (claimedBy == null) {
+            return false;
+        }
+        // the claimant may no longer be known to Jenkins (e.g. after a security realm migration)
+        User claimant = User.get(claimedBy, false, Collections.emptyMap());
+        return claimant != null && claimant.getId().equals(targetUser.getId());
     }
 
 

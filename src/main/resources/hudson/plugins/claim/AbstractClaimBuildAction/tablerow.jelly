@@ -1,104 +1,120 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:f="/lib/form">
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout" xmlns:st="jelly:stapler" xmlns:f="/lib/form">
     <j:if test="${it.isColumnDisplayed()}">
-        <td class="pane">
+        <td>
             <st:bind var="claimBuildAction" value="${it}"/>
-            <st:adjunct includes="hudson.plugins.claim.AbstractClaimBuildAction.tablerow-resource"/>
+            <st:adjunct includes="hudson.plugins.claim.AbstractClaimBuildAction.resource"/>
+            <!-- scripts of the fields rendered inside a template do not run, so the page loads the ones the forms need -->
+            <st:adjunct includes="lib.form.select.select"/>
 
-            <j:set var="linkWritten" value="false"/>
-            <j:if test="${it.canClaim()}">
-                <j:if test="${linkWritten}"><st:nbsp/></j:if>
-                <a id="claim" href="#">
-                    <j:out value="${it.messageProvider.getClaimActionText()}"/>
-                </a>
-                <j:set var="linkWritten" value="true"/>
-            </j:if>
-            <j:if test="${it.canRelease()}">
-                <j:if test="${linkWritten}"><st:nbsp/></j:if>
-                <f:link href="${it.getAbsoluteUrl()}claim/unclaim" post="true">
-                    <j:out value="${it.messageProvider.getUnclaimActionText()}"/>
-                </f:link>
-                <j:set var="linkWritten" value="true"/>
-            </j:if>
-            <j:if test="${it.canReassign()}">
-                <j:if test="${linkWritten}"><st:nbsp/></j:if>
-                <a id="reassign" href="#">
-                    <j:out value="${it.messageProvider.getReassignActionText()}"/>
-                </a>
-                <j:set var="linkWritten" value="true"/>
-            </j:if>
+            <j:set var="canClaim" value="${it.canClaim()}"/>
+            <j:set var="canRelease" value="${it.canRelease()}"/>
+            <j:set var="canReassign" value="${it.canReassign()}"/>
             <j:set var="canEditReason" value="${it.canEditReason()}"/>
-            <j:if test="${canEditReason}">
-                <j:if test="${linkWritten}"><st:nbsp/></j:if>
-                <a id="editReason" href="#">
-                    <j:out value="${it.messageProvider.getEditReasonActionText()}"/>
-                </a>
-                <j:set var="linkWritten" value="true"/>
-            </j:if>
-            <j:if test="${it.isRestrictionNoticeDisplayed()}">
-                <div class="claim-restriction-notice">${it.restrictionNotice}</div>
-            </j:if>
-            <div class="claimHoverPopup claim-popup" style="display:none; z-index:1000; min-width: 500px;">
-                <f:block>
-                    <j:set var="descriptor" value="${it.descriptor}"/>
-                    <f:form method="post" action="${it.getAbsoluteUrl()}/claim/claim" name="claim">
-                        <j:if test="${!it.isSelfClaimOnlyApplicable()}">
-                            <f:entry title="${%Assignee}" field="assignee" help="/plugin/claim/help-assignee.html">
-                                <f:select />
-                            </f:entry>
+            <div class="claim-actions-root">
+                <j:if test="${canClaim or canRelease or canReassign or canEditReason}">
+                    <div class="jenkins-buttons-row claim-actions">
+                        <j:if test="${canClaim}">
+                            <button type="button" class="jenkins-button claim-open-dialog"
+                                    data-claim-action="claim" data-claim-dialog="claim"
+                                    data-claim-title="${it.messageProvider.getClaimActionText()}">
+                                <l:icon src="symbol-hand-left-outline plugin-ionicons-api" class="icon-sm"/>
+                                <j:out value="${it.messageProvider.getClaimActionText()}"/>
+                            </button>
                         </j:if>
-                        <j:if test="${it.isBFAEnabled()}">
-                            <f:entry title="${%Error}" field="errors" help="/plugin/claim/help-errors.html">
-                                <f:select clazz="claim-bfa-display-error"/>
-                            </f:entry>
-                            <f:entry title="${%Description}" help="/plugin/claim/help-description.html">
-                                <f:textarea name="errordesc" id="errordesc" value="${it.getReason(it.error)}" readonly="true"/>
-                            </f:entry>
-                        </j:if>
-                        <f:entry title="${%Reason}" help="/plugin/claim/help-reason.html">
-                            <f:textarea name="reason" id="reason" value="${it.reason}"/>
-                        </f:entry>
-                        <f:entry title="${%Sticky}" help="/plugin/claim/help-sticky.html">
-                            <f:checkbox name="sticky" checked="${it.sticky}"/>
-                        </f:entry>
-                        <f:entry title="${it.messageProvider.getPropagateToFollowingBuildsText()}" help="/plugin/claim/help-propagateToFollowingBuilds.html">
-                            <f:checkbox name="propagateToFollowingBuilds" checked="${it.propagateToFollowingBuildsByDefault}"/>
-                        </f:entry>
-                        <f:block>
-                            <div class="jenkins-buttons-row jenkins-buttons-row--equal-width" style="justify-content: right;">
-                                <f:submit value="${%Claim}"/>
-                                <button type="button"  name="Cancel" formNoValidate="formNoValidate" 
-                                        class="jenkins-button jenkins-submit-button claim-hide-popup">
-                                    ${%Cancel}
+                        <j:if test="${canRelease}">
+                            <f:form method="post" action="${it.getAbsoluteUrl()}claim/unclaim" name="unclaim" class="claim-unclaim-form">
+                                <button type="submit" class="jenkins-button claim-unclaim">
+                                    <l:icon src="symbol-hand-left-off-outline plugin-claim" class="icon-sm"/>
+                                    <j:out value="${it.messageProvider.getUnclaimActionText()}"/>
                                 </button>
-                            </div>
-                        </f:block>
-                    </f:form>
-                </f:block>
+                            </f:form>
+                        </j:if>
+                        <j:if test="${canReassign}">
+                            <button type="button" class="jenkins-button claim-open-dialog"
+                                    data-claim-action="reassign" data-claim-dialog="claim"
+                                    data-claim-title="${it.messageProvider.getReassignActionText()}">
+                                <l:icon src="symbol-arrow-redo-outline plugin-ionicons-api" class="icon-sm"/>
+                                <j:out value="${it.messageProvider.getReassignActionText()}"/>
+                            </button>
+                        </j:if>
+                        <j:if test="${canEditReason}">
+                            <button type="button" class="jenkins-button claim-open-dialog"
+                                    data-claim-action="editReason" data-claim-dialog="reason"
+                                    data-claim-title="${it.messageProvider.getEditReasonActionText()}">
+                                <l:icon src="symbol-create-outline plugin-ionicons-api" class="icon-sm"/>
+                                <j:out value="${it.messageProvider.getEditReasonActionText()}"/>
+                            </button>
+                        </j:if>
+                    </div>
+                </j:if>
+                <j:if test="${it.isRestrictionNoticeDisplayed()}">
+                    <div class="claim-restriction-notice">${it.restrictionNotice}</div>
+                </j:if>
+                <j:if test="${canClaim or canReassign}">
+                    <template data-claim-dialog="claim">
+                        <div class="claim-dialog-form">
+                            <j:set var="descriptor" value="${it.descriptor}"/>
+                            <f:form method="post" action="${it.getAbsoluteUrl()}/claim/claim" name="claim">
+                                <j:if test="${!it.isSelfClaimOnlyApplicable()}">
+                                    <f:entry title="${%Assignee}" field="assignee" help="/plugin/claim/help-assignee.html">
+                                        <f:select />
+                                    </f:entry>
+                                </j:if>
+                                <j:if test="${it.isBFAEnabled()}">
+                                    <f:entry title="${%Error}" field="errors" help="/plugin/claim/help-errors.html">
+                                        <f:select clazz="claim-bfa-display-error"/>
+                                    </f:entry>
+                                    <f:entry title="${%Description}" help="/plugin/claim/help-description.html">
+                                        <f:textarea name="errordesc" value="${it.getReason(it.error)}" readonly="true"/>
+                                    </f:entry>
+                                </j:if>
+                                <f:entry title="${%Reason}" help="/plugin/claim/help-reason.html">
+                                    <f:textarea name="reason" value="${it.reason}"/>
+                                </f:entry>
+                                <f:entry title="${%Sticky}" help="/plugin/claim/help-sticky.html">
+                                    <f:checkbox name="sticky" checked="${it.sticky}"/>
+                                </f:entry>
+                                <f:entry title="${it.messageProvider.getPropagateToFollowingBuildsText()}" help="/plugin/claim/help-propagateToFollowingBuilds.html">
+                                    <f:checkbox name="propagateToFollowingBuilds" checked="${it.propagateToFollowingBuildsByDefault}"/>
+                                </f:entry>
+                                <f:block>
+                                    <div class="jenkins-buttons-row jenkins-buttons-row--equal-width jenkins-buttons-row--invert">
+                                        <f:submit value="${%Claim}"/>
+                                        <button type="button" name="Cancel" formNoValidate="formNoValidate"
+                                                class="jenkins-button claim-dialog-cancel">
+                                            ${%Cancel}
+                                        </button>
+                                    </div>
+                                </f:block>
+                            </f:form>
+                        </div>
+                    </template>
+                </j:if>
+                <j:if test="${canEditReason}">
+                    <template data-claim-dialog="reason">
+                        <div class="claim-dialog-form">
+                            <f:form method="post" action="${it.getAbsoluteUrl()}/claim/claim" name="claimReason">
+                                <input type="hidden" name="assignee" value="${it.claimedBy}"/>
+                                <input type="hidden" name="sticky" value="${it.sticky}"/>
+                                <input type="hidden" name="propagateToFollowingBuilds" value="false"/>
+                                <f:entry title="${%Reason}" help="/plugin/claim/help-reason.html">
+                                    <f:textarea name="reason" value="${it.reason}"/>
+                                </f:entry>
+                                <f:block>
+                                    <div class="jenkins-buttons-row jenkins-buttons-row--equal-width jenkins-buttons-row--invert">
+                                        <f:submit value="${%Save}"/>
+                                        <button type="button" name="Cancel" formNoValidate="formNoValidate"
+                                                class="jenkins-button claim-dialog-cancel">
+                                            ${%Cancel}
+                                        </button>
+                                    </div>
+                                </f:block>
+                            </f:form>
+                        </div>
+                    </template>
+                </j:if>
             </div>
-            <j:if test="${canEditReason}">
-                <div class="claimReasonPopup claim-popup" style="display:none; z-index:1000; min-width: 500px;">
-                    <f:block>
-                        <f:form method="post" action="${it.getAbsoluteUrl()}/claim/claim" name="claimReason">
-                            <input type="hidden" name="assignee" value="${it.claimedBy}"/>
-                            <input type="hidden" name="sticky" value="${it.sticky}"/>
-                            <input type="hidden" name="propagateToFollowingBuilds" value="false"/>
-                            <f:entry title="${%Reason}" help="/plugin/claim/help-reason.html">
-                                <f:textarea name="reason" value="${it.reason}"/>
-                            </f:entry>
-                            <f:block>
-                                <div class="jenkins-buttons-row jenkins-buttons-row--equal-width" style="justify-content: right;">
-                                    <f:submit value="${%Save}"/>
-                                    <button type="button" name="Cancel" formNoValidate="formNoValidate"
-                                            class="jenkins-button jenkins-submit-button claim-hide-popup">
-                                        ${%Cancel}
-                                    </button>
-                                </div>
-                            </f:block>
-                        </f:form>
-                    </f:block>
-                </div>
-            </j:if>
         </td>
     </j:if>
 </j:jelly>

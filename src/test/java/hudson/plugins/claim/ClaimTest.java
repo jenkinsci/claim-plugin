@@ -28,6 +28,7 @@ import hudson.model.Build;
 import hudson.model.Project;
 import hudson.model.Result;
 import hudson.model.User;
+import hudson.plugins.claim.utils.ClaimDialog;
 import hudson.plugins.claim.utils.TestBuilder;
 import hudson.security.FullControlOnceLoggedInAuthorizationStrategy;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,6 +128,60 @@ class ClaimTest {
             // Then:
             ClaimBuildAction action = firstBuild.getAction(ClaimBuildAction.class);
             assertThat(action.isClaimed(), is(false));
+        }
+    }
+
+    @Test
+    void claimSummaryHasNoInlineStyle() throws Exception {
+        try (JenkinsRule.WebClient wc = j.createWebClient()) {
+            givenBuildClaimedByCurrentUser(firstBuild);
+            wc.login("user1", "user1");
+            String html = wc.goTo("job/x/" + firstBuild.getNumber()).getWebResponse().getContentAsString();
+            int start = html.indexOf("claim-actions-root");
+            // up to the end of the last template of the claim actions, the page has others after them
+            int end = html.indexOf("</template>", html.lastIndexOf("<template data-claim-dialog=")) + "</template>".length();
+            assertThat(start, greaterThan(0));
+            assertThat(end, greaterThan(start));
+            assertThat(html.substring(start, end), not(containsString("style=")));
+        }
+    }
+
+    @Test
+    void claimActionsAreButtons() throws Exception {
+        try (JenkinsRule.WebClient wc = j.createWebClient()) {
+            wc.login("user1", "user1");
+            HtmlPage page = wc.goTo("job/x/" + firstBuild.getNumber());
+            assertThat(page.getHtmlElementById("claim").getTagName(), is("button"));
+            assertThat(page.getHtmlElementById("claim").getAttribute("type"), is("button"));
+            assertThat(page.getByXPath("//a[@id='claim']"), empty());
+
+            givenBuildClaimedByCurrentUser(firstBuild);
+            page = wc.goTo("job/x/" + firstBuild.getNumber());
+            assertThat(page.getHtmlElementById("reassign").getTagName(), is("button"));
+            // dropping the claim is a form posted by a button
+            assertThat(page.getByXPath("//form[contains(@action, 'claim/unclaim')]//button[@type='submit']"), hasSize(1));
+        }
+    }
+
+    @Test
+    void claimDialogOpensWithTheFormAndCancelClosesIt() throws Exception {
+        try (JenkinsRule.WebClient wc = j.createWebClient()) {
+            wc.login("user1", "user1");
+            HtmlPage page = wc.goTo("job/x/" + firstBuild.getNumber());
+            // the form waits in a template until a button opens it
+            assertThat(page.getByXPath("//dialog[contains(@class, 'jenkins-dialog')]"), empty());
+
+            ClaimDialog.click(wc, page.getHtmlElementById("claim"));
+            HtmlForm form = ClaimDialog.form(page, "claim");
+            // the fields of the dialog are initialised, the assignee list is filled
+            assertThat(form.getSelectByName("_.assignee").getOptions(), not(empty()));
+
+            HtmlElement cancel = page.getFirstByXPath("//dialog//button[contains(@class, 'claim-dialog-cancel')]");
+            ClaimDialog.click(wc, cancel);
+            // the dialog is removed once its closing animation ends, which HtmlUnit does not play
+            assertThat(page.getByXPath("//dialog[contains(@class, 'jenkins-dialog')][@closing]"), hasSize(1));
+            // nothing was claimed
+            assertThat(firstBuild.getAction(ClaimBuildAction.class).isClaimed(), is(false));
         }
     }
 
@@ -355,7 +410,7 @@ class ClaimTest {
                                         boolean propagate)
             throws Exception {
         HtmlPage page = whenNavigatingToClaimPageAndClicking(webClient, build, claimElement);
-        HtmlForm form = page.getFormByName("claim");
+        HtmlForm form = ClaimDialog.form(page, "claim");
 
         form.getTextAreaByName("reason").setText(reason);
         if (assignee != null) {
@@ -375,12 +430,13 @@ class ClaimTest {
     private static HtmlPage whenNavigatingToClaimPageAndClicking(JenkinsRule.WebClient webClient, Build<?, ?> build, String idOrHref) throws Exception {
         webClient.login("user1", "user1");
         HtmlPage page = webClient.goTo("job/x/" + build.getNumber());
-        // expand claim HTML box
-        var element = page.getElementById(idOrHref);
-        if (element == null) {
-            element = page.getAnchorByHref(idOrHref);
-        }
+        // dropping a claim is a form posted by a button, the other actions open their form in a dialog
+        HtmlElement element = "claim/unclaim".equals(idOrHref)
+                ? page.getFirstByXPath("//form[contains(@action, 'claim/unclaim')]//button")
+                : page.getHtmlElementById(idOrHref);
         element.click();
+        // the assignee list of the dialog is filled by an asynchronous request
+        webClient.waitForBackgroundJavaScript(5000);
         return page;
     }
 }

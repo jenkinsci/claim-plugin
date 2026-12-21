@@ -6,7 +6,7 @@
             <j:set var="reasonPart" encode="true"
                    value="&#10;&#10;${it.messageProvider.reasonTitle}&#10;${it.reason}"/>
         </j:if>
-        <l:icon class="symbol-solid/user-doctor plugin-font-awesome-api icon-sm jenkins-!-margin-left-2" alt="${it.messageProvider.shortClaimDescription}" tooltip="${it.messageProvider.shortClaimDescription}${reasonPart}"/>
+        <l:icon class="symbol-medkit-outline plugin-ionicons-api icon-sm jenkins-!-margin-left-2" alt="${it.messageProvider.shortClaimDescription}" tooltip="${it.messageProvider.shortClaimDescription}${reasonPart}"/>
     </j:if>
 </j:jelly>
 

@@ -4,7 +4,7 @@
     <j:if test="${it.claimed}">
         <st:adjunct includes="hudson.plugins.claim.ClaimTestAction.badge-resource"/>
         <span class="claim-test-badge">
-            <l:icon class="symbol-solid/user-doctor plugin-font-awesome-api icon-sm" alt="${it.badgeDescription}" tooltip="${it.badgeDescription}"/>
+            <l:icon class="symbol-medkit-outline plugin-ionicons-api icon-sm" alt="${it.badgeDescription}" tooltip="${it.badgeDescription}"/>
         </span>
     </j:if>
 </j:jelly>

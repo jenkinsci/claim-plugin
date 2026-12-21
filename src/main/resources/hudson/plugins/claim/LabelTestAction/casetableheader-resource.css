@@ -1,0 +1,4 @@
+/* Width of the column added by the claim plugin to the failed tests tables. */
+th.claim-column-header {
+    width: 15em;
+}

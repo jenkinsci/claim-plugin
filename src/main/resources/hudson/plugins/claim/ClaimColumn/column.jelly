@@ -31,7 +31,7 @@ THE SOFTWARE.
             <j:set var="reasonPart" encode="true"
                    value="&#10;&#10;${action.claim.messageProvider.reasonTitle}&#10;${action.claim.reason}"/>
         </j:if>
-        <l:icon class="symbol-solid/user-doctor plugin-font-awesome-api ${subIconSizeClass}"
+        <l:icon class="symbol-medkit-outline plugin-ionicons-api ${subIconSizeClass}"
                 tooltip="${action.claim.messageProvider.shortClaimDescription}${reasonPart}"/>
     </j:forEach>  
   </td>

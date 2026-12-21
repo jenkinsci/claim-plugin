@@ -36,9 +36,9 @@ To allow claiming of failed builds, add a **Allow broken build claiming** post-b
 
 Steps | Screenshot
 ----- | ----------
-Failed builds will then display a **Claim it** option. | ![The "Claim it" action for a build](./docs/images/build-claim-action.png)
-Upon clicking the **Claim it** link, a logged-in user can then claim the build. | ![The claim details for a build](./docs/images/build-claim-details.png)
-The build will then display the claim information, along with options to **Drop the claim** or **Reassign it**. | ![The claim info for a build](./docs/images/build-claim-info.png)
+Failed builds will then display a **Claim** button. | ![The "Claim" action for a build](./docs/images/build-claim-action.png)
+Upon clicking **Claim**, a logged-in user can then claim the build in a dialog. | ![The claim details for a build](./docs/images/build-claim-details.png)
+The build will then display the claim information, along with buttons to **Unclaim** or **Reassign** it. | ![The claim info for a build](./docs/images/build-claim-info.png)
 The claim information will also be displayed on the **Build History** widget, with information about the claim. | ![The claim history for a build](./docs/images/build-history-claim-info.png)
 
 ### Allow claiming of failed tests
@@ -51,9 +51,9 @@ To allow claiming of failed tests, add a **Allow claiming of failed test** addit
 
 Steps | Screenshot
 ----- | ----------
-Failed tests will then display a **Claim it** option. | ![The "Claim it" action for a test](./docs/images/test-claim-action.png)
-Upon clicking the **Claim it** link, a logged-in user can then claim the test. | ![The claim details for a test](./docs/images/test-claim-details.png)
-The test will then display the claim information, along with options to **Drop the claim** or **Reassign it**. | ![The claim info for a test](./docs/images/test-claim-info.png)
+Failed tests will then display a **Claim** button. | ![The "Claim" action for a test](./docs/images/test-claim-action.png)
+Upon clicking **Claim**, a logged-in user can then claim the test in a dialog. | ![The claim details for a test](./docs/images/test-claim-details.png)
+The test will then display the claim information, along with buttons to **Unclaim** or **Reassign** it. | ![The claim info for a test](./docs/images/test-claim-info.png)
 The claim information will also be displayed on the **Test Result** page, with a tooltipinformation about the claim. | ![The claim history for a test](./docs/images/test-claim-summary.png)
 With checked **Display claim actions in test results table** setting, logged in users will see claim actions as new column on the **Test Result** page | ![The claim actions on the test result page](./docs/images/claim-actions-on-test-results.png)
 

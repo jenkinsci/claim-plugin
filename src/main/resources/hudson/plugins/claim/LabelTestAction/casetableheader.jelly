@@ -1,7 +1,8 @@
 <?jelly escape-by-default='true'?>
 <!-- displays Header for additional Columns in the testresult View for all failed tests -->
-<j:jelly xmlns:j="jelly:core">
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler">
     <j:if test="${it.isColumnDisplayed()}">
-        <th class="pane-header" style="width:15em">${%Header}</th>
+        <st:adjunct includes="hudson.plugins.claim.LabelTestAction.casetableheader-resource"/>
+        <th class="claim-column-header">${%Header}</th>
     </j:if>
 </j:jelly>

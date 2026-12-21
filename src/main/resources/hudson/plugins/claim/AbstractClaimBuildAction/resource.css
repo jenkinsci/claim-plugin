@@ -1,0 +1,32 @@
+/*
+ * Claim actions of a build summary and of a test table row.
+ * No hard-coded colors: text and backgrounds come from the Jenkins theme.
+ */
+.claim-actions-root .claim-actions {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-bottom: 0;
+}
+
+/* the unclaim form takes no room of its own in the row of buttons */
+.claim-actions-root .claim-unclaim-form,
+.claim-actions-root .claim-unclaim-form > div {
+    display: contents;
+}
+
+.claim-reason {
+    margin: 0.5rem 0 0;
+}
+
+.claim-reason__title {
+    font-weight: 600;
+}
+
+.claim-reason__text {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.claim-dialog-form .jenkins-buttons-row {
+    margin-bottom: 0;
+}

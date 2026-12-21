@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @WithJenkins
 class ClaimTestResultsTableTest {
 
-    private static final String CLAIM_ICON = ".//*[local-name()='svg' and contains(@class,'user-doctor')]";
+    private static final String CLAIM_ICON = ".//*[local-name()='svg' and contains(@class,'medkit-outline')]";
 
     private JenkinsRule j;
     private FreeStyleBuild build;

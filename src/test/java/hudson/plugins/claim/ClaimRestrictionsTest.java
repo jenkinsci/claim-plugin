@@ -8,6 +8,7 @@ import hudson.model.FreeStyleProject;
 import hudson.model.Item;
 import hudson.model.Job;
 import hudson.model.User;
+import hudson.plugins.claim.utils.ClaimDialog;
 import hudson.plugins.claim.utils.TestBuilder;
 import hudson.security.ACL;
 import hudson.security.ACLContext;
@@ -21,6 +22,7 @@ import net.sf.json.JSONObject;
 import org.htmlunit.HttpMethod;
 import org.htmlunit.Page;
 import org.htmlunit.WebRequest;
+import org.htmlunit.html.HtmlElement;
 import org.htmlunit.html.HtmlForm;
 import org.htmlunit.html.HtmlFormUtil;
 import org.htmlunit.html.HtmlPage;
@@ -147,6 +149,18 @@ class ClaimRestrictionsTest {
 
     private String testPageUrl() {
         return testBuild.getUrl() + "testReport/" + failedTest().getId().substring("junit/".length()) + "/";
+    }
+
+    private void openDialog(JenkinsRule.WebClient wc, HtmlPage page, String action) throws Exception {
+        HtmlElement button = page.getFirstByXPath("//button[@data-claim-action='" + action + "']");
+        assertNotNull(button, action);
+        ClaimDialog.click(wc, button);
+    }
+
+    private void openFirstClaimDialog(JenkinsRule.WebClient wc, HtmlPage page) throws Exception {
+        HtmlElement button = page.getFirstByXPath("//button[@data-claim-dialog='claim']");
+        assertNotNull(button);
+        ClaimDialog.click(wc, button);
     }
 
     private String testClaimUrl() {
@@ -688,12 +702,14 @@ class ClaimRestrictionsTest {
             HtmlPage page = wc.goTo(build.getUrl());
             assertNotNull(page.getElementById("claim"));
             assertNull(page.getElementById("reassign"));
-            assertTrue(page.getFormByName("claim").getSelectsByName("_.assignee").isEmpty());
+            openDialog(wc, page, "claim");
+            assertTrue(ClaimDialog.form(page, "claim").getSelectsByName("_.assignee").isEmpty());
 
             wc.login(OWNER);
             page = wc.goTo(build.getUrl());
             assertNotNull(page.getElementById("reassign"));
-            assertFalse(page.getFormByName("claim").getSelectsByName("_.assignee").isEmpty());
+            openDialog(wc, page, "reassign");
+            assertFalse(ClaimDialog.form(page, "claim").getSelectsByName("_.assignee").isEmpty());
         }
     }
 
@@ -709,8 +725,8 @@ class ClaimRestrictionsTest {
             assertNull(page.getElementById("claim"));
             assertNull(page.getElementById("reassign"));
 
-            page.getElementById("editReason").click();
-            HtmlForm form = page.getFormByName("claimReason");
+            openDialog(wc, page, "editReason");
+            HtmlForm form = ClaimDialog.form(page, "claimReason");
             form.getTextAreaByName("reason").setText("edited from the page");
             HtmlFormUtil.submit(form, j.last(form.getElementsByTagName("button")));
         }
@@ -771,7 +787,8 @@ class ClaimRestrictionsTest {
         try (JenkinsRule.WebClient wc = j.createWebClient()) {
             wc.login(OWNER);
             HtmlPage page = wc.goTo(pageUrl);
-            List<HtmlSelect> selects = page.getFormByName("claim").getSelectsByName("_.assignee");
+            openFirstClaimDialog(wc, page);
+            List<HtmlSelect> selects = ClaimDialog.form(page, "claim").getSelectsByName("_.assignee");
             assertEquals(1, selects.size());
             String fillUrl = selects.get(0).getAttribute("fillUrl");
             assertThat(fillUrl, containsString("/" + (pageUrl.startsWith("job/t/") ? "job/t/" : "job/x/")));

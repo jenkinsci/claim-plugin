@@ -7,6 +7,7 @@ import com.sonyericsson.jenkins.plugins.bfa.model.FailureCauseBuildAction;
 import com.sonyericsson.jenkins.plugins.bfa.model.FoundFailureCause;
 import hudson.model.Build;
 import hudson.model.Project;
+import hudson.plugins.claim.utils.ClaimDialog;
 import hudson.security.FullControlOnceLoggedInAuthorizationStrategy;
 import net.sf.json.JSONObject;
 import org.htmlunit.HttpMethod;
@@ -117,7 +118,8 @@ class ClaimBFATest {
                     CAUSE_DESCRIPTION_2);
 
             HtmlPage page = whenNavigatingToClaimPage(webClient);
-            page.getAnchorByHref("claim/unclaim").click();
+            HtmlElement unclaim = page.getFirstByXPath("//form[contains(@action, 'claim/unclaim')]//button");
+            unclaim.click();
             page = whenNavigatingToClaimPage(webClient);
             assertThat(action.isClaimed(), is(false));
             assertTrue(page.asXml().contains(IDENTIFIED_PROBLEMS));
@@ -220,8 +222,9 @@ class ClaimBFATest {
         try(JenkinsRule.WebClient webClient = j.createWebClient()) {
             webClient.login("user1", "user1");
             HtmlPage page = webClient.goTo("job/x/" + build.getNumber());
-            page.getElementById("claim").click();
-            HtmlForm form = page.getFormByName("claim");
+            page.getHtmlElementById("claim").click();
+            webClient.waitForBackgroundJavaScript(5000);
+            HtmlForm form = ClaimDialog.form(page, "claim");
             HtmlSelect select = form.getSelectByName("_.errors");
             HashSet<String> set = new HashSet<>();
             for (HtmlOption option : select.getOptions()) {
@@ -245,8 +248,9 @@ class ClaimBFATest {
                                                                 String description) throws Exception {
         final int timeout = 1000;
         HtmlPage page = whenNavigatingToClaimPage(webClient);
-        page.getElementById(element).click();
-        HtmlForm form = page.getFormByName("claim");
+        page.getHtmlElementById(element).click();
+        webClient.waitForBackgroundJavaScript(5000);
+        HtmlForm form = ClaimDialog.form(page, "claim");
         form.getTextAreaByName("reason").setText(reason);
         HtmlSelect select = form.getSelectByName("_.errors");
         HtmlOption option = select.getOptionByValue(error);

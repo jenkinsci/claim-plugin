@@ -19,7 +19,7 @@ import java.util.List;
 public class AbstractAssignedClaimsReport implements Action, IconSpec {
     @Override
     public String getIconClassName() {
-        return "symbol-solid/user-doctor plugin-font-awesome-api";
+        return "symbol-medkit-outline plugin-ionicons-api";
     }
 
     public String getIconFileName() {

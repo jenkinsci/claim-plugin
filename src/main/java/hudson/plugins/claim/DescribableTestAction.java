@@ -90,7 +90,7 @@ public abstract class DescribableTestAction extends TestAction implements Descri
 
         private static String getUserDisplayName(User user) {
             StringBuilder sb = new StringBuilder(user.getDisplayName());
-            if(ClaimConfig.get().isEmailDisplayedForAssigneesList()) {
+            if (ClaimConfig.getSetting(ClaimConfig::isEmailDisplayedForAssigneesList, false)) {
                 Mailer.UserProperty mailProperty = user.getProperty(Mailer.UserProperty.class);
                 if (mailProperty != null && mailProperty.getEmailAddress() != null) {
                     sb.append(String.format(" (%s)", mailProperty.getEmailAddress()));
@@ -130,7 +130,7 @@ public abstract class DescribableTestAction extends TestAction implements Descri
     }
 
     private static Comparator<? super User> getComparator() {
-        if (ClaimConfig.get().isSortUsersByFullName()) {
+        if (ClaimConfig.getSetting(ClaimConfig::isSortUsersByFullName, false)) {
             return fullNameComparator;
         } else {
             return idComparator;

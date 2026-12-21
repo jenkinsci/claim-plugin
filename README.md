@@ -54,7 +54,7 @@ Steps | Screenshot
 Failed tests will then display a **Claim** button. | ![The "Claim" action for a test](./docs/images/test-claim-action.png)
 Upon clicking **Claim**, a logged-in user can then claim the test in a dialog. | ![The claim details for a test](./docs/images/test-claim-details.png)
 The test will then display the claim information, along with buttons to **Unclaim** or **Reassign** it. | ![The claim info for a test](./docs/images/test-claim-info.png)
-The claim information will also be displayed on the **Test Result** page, with a tooltipinformation about the claim. | ![The claim history for a test](./docs/images/test-claim-summary.png)
+The claim information will also be displayed on the **Test Result** page, with a tooltip showing who claimed the test and why. | ![The claim history for a test](./docs/images/test-claim-summary.png)
 With checked **Display claim actions in test results table** setting, logged in users will see claim actions as new column on the **Test Result** page | ![The claim actions on the test result page](./docs/images/claim-actions-on-test-results.png)
 
 ### Integration with Build Failure Analyzer

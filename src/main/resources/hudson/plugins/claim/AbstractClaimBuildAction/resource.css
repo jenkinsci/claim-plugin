@@ -8,6 +8,12 @@
     margin-bottom: 0;
 }
 
+/* in a test table row the buttons stay on one line: Jenkins tables give
+   buttons negative vertical margins, so wrapped buttons would overlap */
+.jenkins-table .claim-actions-root .claim-actions {
+    flex-wrap: nowrap;
+}
+
 /* the unclaim form takes no room of its own in the row of buttons */
 .claim-actions-root .claim-unclaim-form,
 .claim-actions-root .claim-unclaim-form > div {

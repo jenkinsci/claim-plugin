@@ -60,8 +60,7 @@ public final class ClaimEmailer {
             return;
         }
 
-        ClaimConfig config = ClaimConfig.get();
-        if (config.getSendEmails() && MAILER_LOADED) {
+        if (MAILER_LOADED && ClaimConfig.getSetting(ClaimConfig::getSendEmails, false)) {
             InitialBuildClaimMessage message = new InitialBuildClaimMessage(
                     action, url, reason, claimedByUser.getDisplayName(), assignedByUser.getDisplayName()
                 );
@@ -88,8 +87,7 @@ public final class ClaimEmailer {
             return;
         }
 
-        ClaimConfig config = ClaimConfig.get();
-        if (config.getSendEmails() && MAILER_LOADED) {
+        if (MAILER_LOADED && ClaimConfig.getSetting(ClaimConfig::getSendEmails, false)) {
             InitialTestClaimMessage message = new InitialTestClaimMessage(
                     action, url, reason, claimedByUser.getDisplayName(), assignedByUser.getDisplayName()
                 );
@@ -113,8 +111,7 @@ public final class ClaimEmailer {
             return;
         }
 
-        ClaimConfig config = ClaimConfig.get();
-        if (config.getSendEmailsForStickyFailures() && MAILER_LOADED) {
+        if (MAILER_LOADED && ClaimConfig.getSetting(ClaimConfig::getSendEmailsForStickyFailures, false)) {
             RepeatedBuildClaimMessage message = new RepeatedBuildClaimMessage(action, url, claimedByUser.getDisplayName());
             message.send();
         }
@@ -138,8 +135,7 @@ public final class ClaimEmailer {
             return;
         }
 
-        ClaimConfig config = ClaimConfig.get();
-        if (config.getSendEmailsForStickyFailures() && MAILER_LOADED) {
+        if (MAILER_LOADED && ClaimConfig.getSetting(ClaimConfig::getSendEmailsForStickyFailures, false)) {
             RepeatedTestClaimMessage message = new RepeatedTestClaimMessage(action, url, claimedByUser.getDisplayName(), failedTests);
             message.send();
         }
@@ -151,11 +147,7 @@ public final class ClaimEmailer {
     }
 
     private static boolean isAllowUsersToConfigureEmailPreferences() {
-        var config = ClaimConfig.get();
-        if (config == null) {
-            return false;
-        }
-        return config.isAllowUsersToConfigureEmailPreferences();
+        return ClaimConfig.getSetting(ClaimConfig::isAllowUsersToConfigureEmailPreferences, false);
     }
 
     private static boolean isMailEnabledByUserPreference(@NonNull User user, EmailPreferenceChecker preferenceChecker) {

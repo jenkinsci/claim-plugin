@@ -1,5 +1,6 @@
 package hudson.plugins.claim;
 
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.Extension;
@@ -15,11 +16,22 @@ import org.kohsuke.stapler.StaplerRequest2;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 
 @Extension
 public final class ClaimConfig extends GlobalConfiguration {
 
     private static final String GROOVY_SCRIPT_KEY = "hudson.plugins.claim.ClaimConfig.groovyTrigger";
+
+    /**
+     * Default value of {@link #isStickyByDefault()}.
+     */
+    static final boolean DEFAULT_STICKY = true;
+
+    /**
+     * Default value of {@link #isPropagateToFollowingBuildsByDefault()}.
+     */
+    static final boolean DEFAULT_PROPAGATE_TO_FOLLOWING_BUILDS = false;
 
     @SuppressFBWarnings(
             value = {"NP_NONNULL_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR", "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"},
@@ -49,12 +61,12 @@ public final class ClaimConfig extends GlobalConfiguration {
     /**
      * Default global value for the stickiness of the build claims.
      */
-    private boolean stickyByDefault = true;
+    private boolean stickyByDefault = DEFAULT_STICKY;
 
     /**
      * Default global value for the propagation to following builds of the claims.
      */
-    private boolean propagateToFollowingBuildsByDefault = false;
+    private boolean propagateToFollowingBuildsByDefault = DEFAULT_PROPAGATE_TO_FOLLOWING_BUILDS;
 
     /**
      * Sort users by full name.
@@ -383,8 +395,21 @@ public final class ClaimConfig extends GlobalConfiguration {
      * Gets the current claim configuration.
      * @return the global claim configuration
      */
+    @CheckForNull
     public static ClaimConfig get() {
         return GlobalConfiguration.all().get(ClaimConfig.class);
+    }
+
+    /**
+     * Reads a boolean setting of the current claim configuration, which can be missing, for instance while Jenkins
+     * is starting or reloading its extensions (JENKINS-69664).
+     * @param setting the setting to read
+     * @param whenMissing the value to return when the configuration is not available
+     * @return the setting value, or {@code whenMissing} if the configuration is not available
+     */
+    static boolean getSetting(@NonNull Predicate<ClaimConfig> setting, boolean whenMissing) {
+        ClaimConfig config = get();
+        return config == null ? whenMissing : setting.test(config);
     }
 
     @SuppressWarnings("deprecation")

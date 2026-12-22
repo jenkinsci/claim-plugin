@@ -44,7 +44,7 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
     private String claimedBy;
     private String assignedBy;
     private Date claimDate;
-    private boolean transientClaim = !ClaimConfig.get().isStickyByDefault();
+    private boolean transientClaim = !ClaimConfig.getSetting(ClaimConfig::isStickyByDefault, ClaimConfig.DEFAULT_STICKY);
     private ClaimBuildFailureAnalyzer bfaClaimer = null;
     private String reason;
 
@@ -552,7 +552,8 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
     @SuppressWarnings("unused")
     // groovy
     public final boolean isPropagateToFollowingBuildsByDefault() {
-        return ClaimConfig.get().isPropagateToFollowingBuildsByDefault();
+        return ClaimConfig.getSetting(ClaimConfig::isPropagateToFollowingBuildsByDefault,
+                ClaimConfig.DEFAULT_PROPAGATE_TO_FOLLOWING_BUILDS);
     }
 
     // used by groovy scripts ?
@@ -603,7 +604,7 @@ public abstract class AbstractClaimBuildAction<T extends Saveable>
 
     protected final void evalGroovyScript() {
         ClaimConfig config = ClaimConfig.get();
-        if (config.hasGroovyTrigger()) {
+        if (config != null && config.hasGroovyTrigger()) {
             SecureGroovyScript groovyScript = config.getGroovyTrigger();
             Binding binding = new Binding();
             binding.setVariable("action", this);

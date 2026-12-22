@@ -50,11 +50,7 @@ public class ClaimEmailPreference extends UserProperty {
         }
 
         public boolean isAllowUsersToConfigureEmailPreferences() {
-            var config = ClaimConfig.get();
-            if (config == null) {
-                return false;
-            }
-            return config.isAllowUsersToConfigureEmailPreferences();
+            return ClaimConfig.getSetting(ClaimConfig::isAllowUsersToConfigureEmailPreferences, false);
         }
 
     }

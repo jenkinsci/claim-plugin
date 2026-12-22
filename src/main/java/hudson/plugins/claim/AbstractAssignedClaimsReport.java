@@ -5,6 +5,7 @@ import hudson.tasks.test.AbstractTestResultAction;
 import hudson.tasks.test.TestResult;
 import hudson.util.RunList;
 import jenkins.model.Jenkins;
+import jenkins.model.ParameterizedJobMixIn;
 import org.apache.commons.jelly.JellyContext;
 import org.jenkins.ui.icon.Icon;
 import org.jenkins.ui.icon.IconSet;
@@ -84,8 +85,16 @@ public class AbstractAssignedClaimsReport implements Action, IconSpec {
         return RunList.fromRuns(lastBuilds).failureOnly();
     }
 
+    /**
+     * The jobs whose claims the report lists: every job, except disabled ones (JENKINS-21850).
+     */
     protected List<Job> getJobs() {
-        return Jenkins.get().getAllItems(Job.class);
+        return Jenkins.get().getAllItems(Job.class, job -> !isDisabled(job));
+    }
+
+    private static boolean isDisabled(Job<?, ?> job) {
+        return job instanceof ParameterizedJobMixIn.ParameterizedJob<?, ?> parameterizedJob
+                && parameterizedJob.isDisabled();
     }
 
     public List<TestResult> getTestFailuresWithClaim() {

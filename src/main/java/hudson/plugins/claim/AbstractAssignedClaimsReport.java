@@ -101,7 +101,8 @@ public class AbstractAssignedClaimsReport implements Action, IconSpec {
         List<TestResult> claimedTestFailures = new ArrayList<>();
         for (Job job : getJobs()) {
             Run lb = job.getLastCompletedBuild();
-            if (lb != null) {
+            // skip builds whose stored claim data has no claimed test: their test results stay on disk
+            if (lb != null && ClaimTestDataPublisher.Data.mayHaveClaimedTests(lb)) {
                 AbstractTestResultAction testResultAction = lb.getAction(AbstractTestResultAction.class);
                 if (testResultAction != null) {
                     List<TestResult> failedTests = testResultAction.getFailedTests();

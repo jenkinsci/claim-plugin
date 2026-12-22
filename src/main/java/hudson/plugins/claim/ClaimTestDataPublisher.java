@@ -16,6 +16,7 @@ import jakarta.mail.MessagingException;
 import org.kohsuke.stapler.StaplerRequest2;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.logging.Level;
@@ -97,9 +98,76 @@ public class ClaimTestDataPublisher extends TestDataPublisher {
         private final Run<?, ?> build;
         private final boolean displayClaimActionsInTestResultsTable;
 
+        /**
+         * The claim data of each loaded build, so that the claims report can tell whether a build has any claimed
+         * test without loading its test results from disk (see #514). A build is only listed while it is in
+         * memory: the {@link Run} key is weak and the {@link Data} values are weak, as a {@link Data} refers to its
+         * build.
+         */
+        private static final Map<Run<?, ?>, List<WeakReference<Data>>> LOADED =
+                Collections.synchronizedMap(new WeakHashMap<>());
+
         public Data(Run<?, ?> build, boolean displayClaimActionsInTestResultsTable) {
             this.build = build;
             this.displayClaimActionsInTestResultsTable = displayClaimActionsInTestResultsTable;
+            register();
+        }
+
+        /**
+         * Called by XStream when the data is read from the build.xml of its build.
+         */
+        private Object readResolve() {
+            if (claims == null) {
+                claims = new HashMap<>();
+            }
+            register();
+            return this;
+        }
+
+        private void register() {
+            if (build != null) {
+                LOADED.computeIfAbsent(build, r -> new ArrayList<>()).add(new WeakReference<>(this));
+            }
+        }
+
+        /**
+         * Tells whether some failed test of a build may be claimed, without loading the build's test results.
+         *
+         * @param run a build
+         * @return {@code false} when the claim data of the build is known and has no active claim, {@code true}
+         *     otherwise (some test is claimed, or the build has no known claim data)
+         */
+        static boolean mayHaveClaimedTests(Run<?, ?> run) {
+            List<Data> dataList = new ArrayList<>();
+            synchronized (LOADED) {
+                List<WeakReference<Data>> refs = LOADED.get(run);
+                if (refs != null) {
+                    for (WeakReference<Data> ref : refs) {
+                        Data data = ref.get();
+                        if (data != null) {
+                            dataList.add(data);
+                        }
+                    }
+                }
+            }
+            if (dataList.isEmpty()) {
+                return true;
+            }
+            for (Data data : dataList) {
+                if (data.hasActiveClaim()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private synchronized boolean hasActiveClaim() {
+            for (ClaimTestAction action : claims.values()) {
+                if (action.isClaimed()) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public boolean isDisplayClaimActionsInTestResultsTable() {
@@ -150,7 +218,7 @@ public class ClaimTestDataPublisher extends TestDataPublisher {
             build.save();
         }
 
-        public void addClaim(String testObjectId, ClaimTestAction claim) {
+        public synchronized void addClaim(String testObjectId, ClaimTestAction claim) {
             claims.put(testObjectId, claim);
         }
 

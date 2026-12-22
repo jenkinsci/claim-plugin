@@ -35,6 +35,14 @@ public final class ClaimColumn extends ListViewColumn {
             if (run instanceof hudson.matrix.MatrixBuild) {
                 MatrixBuild matrixBuild = (hudson.matrix.MatrixBuild) run;
 
+                // the parent build has its own claim, independent of the claims of its configurations
+                ClaimBuildAction parentAction = ClaimUtils.getBuildAction(matrixBuild, true);
+                if (parentAction != null) {
+                    ClaimColumnInformation holder = new ClaimColumnInformation();
+                    holder.setClaim(parentAction);
+                    result.add(holder);
+                }
+
                 for (MatrixRun combination : matrixBuild.getRuns()) {
                     ClaimBuildAction action = ClaimUtils.getBuildAction(combination, true);
                     if (action != null) {

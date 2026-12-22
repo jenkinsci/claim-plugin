@@ -2,10 +2,8 @@ package hudson.plugins.claim;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.Extension;
-import hudson.matrix.MatrixBuild;
-import hudson.matrix.MatrixRun;
+import hudson.PluginWrapper;
 import hudson.model.Job;
-import hudson.model.Result;
 import hudson.model.Run;
 import hudson.views.ListViewColumn;
 import hudson.views.ListViewColumnDescriptor;
@@ -32,30 +30,9 @@ public final class ClaimColumn extends ListViewColumn {
         List<ClaimColumnInformation> result = new ArrayList<>();
         Run<?, ?> run = job.getLastCompletedBuild();
         if (run != null) {
-            if (run instanceof hudson.matrix.MatrixBuild) {
-                MatrixBuild matrixBuild = (hudson.matrix.MatrixBuild) run;
-
-                // the parent build has its own claim, independent of the claims of its configurations
-                ClaimBuildAction parentAction = ClaimUtils.getBuildAction(matrixBuild, true);
-                if (parentAction != null) {
-                    ClaimColumnInformation holder = new ClaimColumnInformation();
-                    holder.setClaim(parentAction);
-                    result.add(holder);
-                }
-
-                for (MatrixRun combination : matrixBuild.getRuns()) {
-                    ClaimBuildAction action = ClaimUtils.getBuildAction(combination, true);
-                    if (action != null) {
-                        Result runResult = combination.getResult();
-                        if (runResult != null && runResult.isWorseThan(Result.SUCCESS)) {
-                            ClaimColumnInformation holder = new ClaimColumnInformation();
-                            holder.setClaim(action);
-                            holder.setMatrix(true);
-                            holder.setCombinationName(combination.getParent().getCombination().toString() + ": ");
-                            result.add(holder);
-                        }
-                    }
-                }
+            if (isMatrixProjectActive() && ClaimColumnMatrixSupport.isMatrixBuild(run)) {
+                // the parent claim first, then the claims of the failing configurations
+                result.addAll(ClaimColumnMatrixSupport.getColumnInformation(run));
             } else {
                 ClaimBuildAction action = ClaimUtils.getBuildAction(run, true);
                 if (action != null) {
@@ -66,6 +43,14 @@ public final class ClaimColumn extends ListViewColumn {
             }
         }
         return result;
+    }
+
+    /**
+     * Whether the optional matrix-project plugin is installed and active, without loading any of its classes.
+     */
+    private static boolean isMatrixProjectActive() {
+        PluginWrapper plugin = Jenkins.get().getPluginManager().getPlugin("matrix-project");
+        return plugin != null && plugin.isActive();
     }
 
     public DescriptorImpl getDescriptor() {

@@ -3,11 +3,6 @@ package hudson.plugins.claim;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.EnvVars;
 import hudson.Extension;
-import hudson.Launcher;
-import hudson.matrix.MatrixAggregatable;
-import hudson.matrix.MatrixAggregator;
-import hudson.matrix.MatrixBuild;
-import hudson.model.BuildListener;
 import hudson.model.Result;
 import hudson.model.Run;
 import hudson.model.TaskListener;
@@ -24,7 +19,7 @@ import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-public final class ClaimPublisher extends Notifier implements SimpleBuildStep, MatrixAggregatable {
+public final class ClaimPublisher extends Notifier implements SimpleBuildStep {
 
     private static final Logger LOGGER = Logger.getLogger("claim-plugin");
 
@@ -67,15 +62,6 @@ public final class ClaimPublisher extends Notifier implements SimpleBuildStep, M
         if (runResult != null && runResult.isWorseThan(Result.SUCCESS)) {
             addClaimBuildAction(run);
         }
-    }
-
-    /**
-     * Gives the parent build of a multi-configuration project its own claim, publishers only running on its
-     * configuration builds.
-     */
-    @Override
-    public MatrixAggregator createAggregator(MatrixBuild build, Launcher launcher, BuildListener listener) {
-        return new ClaimMatrixAggregator(build, launcher, listener);
     }
 
     static void addClaimBuildAction(Run<?, ?> build) throws IOException {
